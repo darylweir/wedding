@@ -1,36 +1,182 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+## Wedding Site
 
-## Getting Started
+Next.js App Router site with a private admin RSVP MVP:
+- `/admin/login`: password login
+- `/admin`: manage rooms and RSVP users
+- `/admin/rsvps/[id]`: edit an individual RSVP user
+- Postgres + Prisma persistence
 
-First, run the development server:
+## Environment Variables
+
+Copy `.env.example` to `.env.local` and set values:
+
+```bash
+cp .env.example .env.local
+```
+
+Required values:
+- `DATABASE_URL`: Postgres connection string
+- `ADMIN_PASSWORD`: admin page password
+- `ADMIN_SESSION_SECRET`: long random secret used to sign admin session cookies
+
+## Local Development
+
+### Option A: Docker + Makefile (recommended)
+
+1) Start Postgres:
+
+```bash
+make db-up POSTGRES_PASSWORD='replace-with-a-strong-password'
+```
+
+2) Copy env and set secrets:
+
+```bash
+cp .env.example .env.local
+```
+
+Set `DATABASE_URL` in `.env.local` to:
+
+```env
+DATABASE_URL="postgresql://wedding_user:choose-a-strong-password@localhost:5432/wedding_site?schema=public"
+```
+
+3) Apply migrations and generate client:
+
+```bash
+npm run db:migrate:dev
+npm run db:generate
+```
+
+4) Start the app:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000), then go to `/admin/login`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Useful database make commands:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+make db-up
+make db-down
+make db-start
+make db-stop
+make db-logs
+make db-shell
+make db-reset
+```
 
-## Learn More
+### Option B: Manual Docker command
 
-To learn more about Next.js, take a look at the following resources:
+1) Start Postgres locally (Docker example):
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+docker run --name wedding-postgres \
+  -e POSTGRES_USER=wedding_user \
+  -e POSTGRES_PASSWORD=choose-a-strong-password \
+  -e POSTGRES_DB=wedding_site \
+  -p 5432:5432 \
+  -v wedding_postgres_data:/var/lib/postgresql/data \
+  -d postgres:16
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+2) Apply Prisma migrations:
 
-## Deploy on Vercel
+```bash
+npm run db:migrate:dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3) Generate Prisma client (usually automatic after migrate):
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run db:generate
+```
+
+4) Start the app:
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000), then go to `/admin/login`.
+
+If needed, view container logs:
+
+```bash
+docker logs wedding-postgres
+```
+
+To remove container and volume:
+
+```bash
+docker rm -f wedding-postgres
+docker volume rm wedding_postgres_data
+```
+
+## Database Model
+
+`RsvpGuest`:
+- `id` (cuid primary key)
+- `username` (unique)
+- `userType` (`SINGLE`, `COUPLE`, `SINGLE_WITH_PLUS_ONE`)
+- `primaryGuestName` (required)
+- `secondaryGuestName` (nullable, used for `COUPLE`)
+- `acceptanceStatus` (`PENDING`, `ACCEPTED`, `DECLINED`)
+- `roomOfferStatus` (`NONE`, `OFFERED`, `REJECTED`)
+- `roomId` (nullable room assignment, null means own accommodation)
+- `lastRejectedRoomId` (nullable reference to last rejected room offer)
+- `createdAt`, `updatedAt`
+
+`Room`:
+- `id` (cuid primary key)
+- `name` (unique)
+- `floor` (integer)
+- `hasEnsuiteBathroom` (boolean, default `true`)
+- `bedType` (free text)
+- `allowsCampBedsForChildren` (boolean)
+- `assignmentLimit` (integer, minimum 1)
+- `createdAt`, `updatedAt`
+
+### Room assignment behavior
+- Room assignment capacity is enforced by `assignmentLimit`.
+- Capacity is counted by RSVP record count (not per-person headcount).
+- If a room offer is rejected:
+  - RSVP `roomOfferStatus` becomes `REJECTED`
+  - `lastRejectedRoomId` stores which room was rejected
+  - `roomId` is cleared so the room can be reassigned
+- RSVP list shows assigned room name, or `Own accommodation` when no room is assigned.
+
+## Deploying to Vercel
+
+1) Provision a Postgres database (Vercel Postgres, Neon, Supabase, etc.).
+2) Set Vercel project env vars:
+   - `DATABASE_URL`
+   - `ADMIN_PASSWORD`
+   - `ADMIN_SESSION_SECRET`
+3) Ensure migrations run during deployment:
+   - Add a build step before `next build`:
+
+```bash
+npx prisma migrate deploy && next build
+```
+
+You can set this in Vercel by updating the Build Command to:
+
+```bash
+npx prisma migrate deploy && npm run build
+```
+
+## Useful Commands
+
+```bash
+npm run lint
+npm run build
+npm run db:migrate:dev
+npm run db:migrate:deploy
+npm run db:generate
+make db-up
+make db-down
+make db-logs
+```

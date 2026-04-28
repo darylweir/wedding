@@ -1,0 +1,109 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import AdminRoomManager from "@/components/admin/AdminRoomManager";
+import AdminRsvpManager from "@/components/admin/AdminRsvpManager";
+
+type Room = {
+  id: string;
+  name: string;
+  floor: number;
+  hasEnsuiteBathroom: boolean;
+  bedType: string;
+  allowsCampBedsForChildren: boolean;
+  assignmentLimit: number;
+  assignedCount: number;
+};
+
+type Guest = {
+  id: string;
+  username: string;
+  userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
+  primaryGuestName: string;
+  secondaryGuestName: string | null;
+  acceptanceStatus: "PENDING" | "ACCEPTED" | "DECLINED";
+  roomName: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type TabId = "rooms" | "guests";
+
+type AdminDashboardTabsProps = {
+  initialRooms: Room[];
+  initialGuests: Guest[];
+};
+
+export default function AdminDashboardTabs({
+  initialRooms,
+  initialGuests,
+}: AdminDashboardTabsProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialTab = useMemo<TabId>(() => {
+    const tab = searchParams.get("tab");
+    return tab === "rooms" ? "rooms" : "guests";
+  }, [searchParams]);
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    setIsLoggingOut(true);
+
+    try {
+      await fetch("/api/admin/logout", { method: "POST" });
+      router.replace("/admin/login");
+      router.refresh();
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-serif italic text-white">Admin</h1>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="rounded-md border border-white/30 px-3 py-2 text-sm text-white hover:bg-white/10 disabled:opacity-50"
+          disabled={isLoggingOut}
+        >
+          {isLoggingOut ? "Logging out..." : "Log out"}
+        </button>
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab("guests")}
+          className={`rounded-md px-4 py-2 text-sm font-medium ${
+            activeTab === "guests"
+              ? "border border-white/40 bg-white/20 text-white"
+              : "border border-white/30 text-white hover:bg-white/10"
+          }`}
+        >
+          Guests (RSVPs)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("rooms")}
+          className={`rounded-md px-4 py-2 text-sm font-medium ${
+            activeTab === "rooms"
+              ? "border border-white/40 bg-white/20 text-white"
+              : "border border-white/30 text-white hover:bg-white/10"
+          }`}
+        >
+          Rooms
+        </button>
+      </div>
+
+      {activeTab === "rooms" ? (
+        <AdminRoomManager initialRooms={initialRooms} />
+      ) : (
+        <AdminRsvpManager initialGuests={initialGuests} />
+      )}
+    </div>
+  );
+}

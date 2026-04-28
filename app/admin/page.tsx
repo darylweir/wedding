@@ -1,0 +1,46 @@
+import AdminDashboardTabs from "@/components/admin/AdminDashboardTabs";
+import { requireAdminAuth } from "@/lib/admin-auth";
+import { db } from "@/lib/db";
+
+export default async function AdminPage() {
+  await requireAdminAuth();
+
+  const guests = await db.rsvpGuest.findMany({
+    orderBy: { createdAt: "desc" },
+    include: { room: true },
+  });
+
+  const rooms = await db.room.findMany({
+    orderBy: [{ floor: "asc" }, { name: "asc" }],
+    include: {
+      _count: {
+        select: { assignedGuests: true },
+      },
+    },
+  });
+
+  return (
+    <main className="min-h-screen bg-[#1a2332] px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-4xl">
+        <AdminDashboardTabs
+          initialRooms={rooms.map((room) => ({
+            id: room.id,
+            name: room.name,
+            floor: room.floor,
+            hasEnsuiteBathroom: room.hasEnsuiteBathroom,
+            bedType: room.bedType,
+            allowsCampBedsForChildren: room.allowsCampBedsForChildren,
+            assignmentLimit: room.assignmentLimit,
+            assignedCount: room._count.assignedGuests,
+          }))}
+          initialGuests={guests.map((guest) => ({
+            ...guest,
+            roomName: guest.room?.name ?? null,
+            createdAt: guest.createdAt.toISOString(),
+            updatedAt: guest.updatedAt.toISOString(),
+          }))}
+        />
+      </div>
+    </main>
+  );
+}

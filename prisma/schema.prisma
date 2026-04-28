@@ -1,0 +1,64 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AcceptanceStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum RsvpUserType {
+  SINGLE
+  COUPLE
+  SINGLE_WITH_PLUS_ONE
+}
+
+enum RoomOfferStatus {
+  NONE
+  OFFERED
+  REJECTED
+}
+
+model Room {
+  id                        String      @id @default(cuid())
+  name                      String      @unique
+  floor                     Int
+  hasEnsuiteBathroom        Boolean     @default(true)
+  bedType                   String
+  allowsCampBedsForChildren Boolean     @default(false)
+  assignmentLimit           Int         @default(1)
+  createdAt                 DateTime    @default(now())
+  updatedAt                 DateTime    @updatedAt
+  assignedGuests            RsvpGuest[] @relation("AssignedRoom")
+  rejectedByGuests          RsvpGuest[] @relation("LastRejectedRoom")
+}
+
+model RsvpGuest {
+  id                 String           @id @default(cuid())
+  username           String           @unique
+  userType           RsvpUserType
+  primaryGuestName   String
+  secondaryGuestName String?
+  acceptanceStatus   AcceptanceStatus @default(PENDING)
+  roomOfferStatus    RoomOfferStatus  @default(NONE)
+  roomId             String?
+  room               Room?            @relation("AssignedRoom", fields: [roomId], references: [id])
+  lastRejectedRoomId String?
+  lastRejectedRoom   Room?            @relation("LastRejectedRoom", fields: [lastRejectedRoomId], references: [id])
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([roomId])
+}
