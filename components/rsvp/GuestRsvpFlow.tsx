@@ -1,0 +1,622 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+
+type AcceptanceStatus = "PENDING" | "ACCEPTED" | "DECLINED";
+type RsvpUserType = "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
+
+type Child = {
+  id?: string;
+  name: string;
+  age: string;
+  dietaryPreferences: string;
+};
+
+type InviteeSummaryItem = {
+  name: string;
+  status: AcceptanceStatus;
+  isPlusOne?: boolean;
+};
+
+type Guest = {
+  id: string;
+  username: string;
+  userType: RsvpUserType;
+  primaryGuestName: string;
+  secondaryGuestName: string | null;
+  primaryAcceptanceStatus: AcceptanceStatus;
+  secondaryAcceptanceStatus: AcceptanceStatus | null;
+  bringingChildren: boolean | null;
+  respondedAt: string | null;
+  children: Array<{
+    id: string;
+    name: string;
+    age: number;
+    dietaryPreferences: string | null;
+  }>;
+};
+
+export default function GuestRsvpFlow() {
+  const [authStep, setAuthStep] = useState<"identify" | "auth">("identify");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [passwordIsSet, setPasswordIsSet] = useState<boolean | null>(null);
+  const [guest, setGuest] = useState<Guest | null>(null);
+  const [isEditingSubmitted, setIsEditingSubmitted] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [primaryChoice, setPrimaryChoice] = useState<"ACCEPTED" | "DECLINED">("ACCEPTED");
+  const [secondaryChoice, setSecondaryChoice] = useState<"ACCEPTED" | "DECLINED">("ACCEPTED");
+  const [bringingPlusOne, setBringingPlusOne] = useState<boolean>(false);
+  const [plusOneName, setPlusOneName] = useState("");
+  const [bringingChildren, setBringingChildren] = useState<boolean>(false);
+  const [children, setChildren] = useState<Child[]>([]);
+
+  const inviteeSummary = useMemo(() => {
+    if (!guest) return [];
+
+    const summary: InviteeSummaryItem[] = [
+      {
+        name: guest.primaryGuestName,
+        status: guest.primaryAcceptanceStatus,
+      },
+    ];
+
+    if (guest.secondaryGuestName && guest.secondaryAcceptanceStatus) {
+      summary.push({
+        name: guest.secondaryGuestName,
+        status: guest.secondaryAcceptanceStatus,
+        isPlusOne: guest.userType === "SINGLE_WITH_PLUS_ONE",
+      });
+    }
+
+    return summary;
+  }, [guest]);
+
+  const hasAcceptedGuest = useMemo(() => {
+    const statuses: Array<"ACCEPTED" | "DECLINED"> = [primaryChoice];
+    if (guest?.userType === "COUPLE") statuses.push(secondaryChoice);
+    if (
+      guest?.userType === "SINGLE_WITH_PLUS_ONE" &&
+      primaryChoice === "ACCEPTED" &&
+      bringingPlusOne
+    ) {
+      statuses.push("ACCEPTED");
+    }
+    return statuses.includes("ACCEPTED");
+  }, [guest?.userType, primaryChoice, secondaryChoice, bringingPlusOne]);
+
+  const isAuthenticated = Boolean(guest);
+  const isSubmitted = Boolean(guest?.respondedAt);
+  const showSubmittedSummary = isSubmitted && !isEditingSubmitted;
+  const shouldShowChildrenSection = isAuthenticated && !showSubmittedSummary && hasAcceptedGuest;
+  const shouldShowFinalizeSection = isAuthenticated && !showSubmittedSummary;
+
+  async function loadCurrentGuest() {
+    const response = await fetch("/api/rsvp/me");
+    if (!response.ok) return null;
+    const data = (await response.json()) as { guest: Guest };
+    return data.guest;
+  }
+
+  function hydrateFromGuest(currentGuest: Guest) {
+    setGuest(currentGuest);
+    setUsername(currentGuest.username);
+    setPrimaryChoice(
+      currentGuest.primaryAcceptanceStatus === "DECLINED" ? "DECLINED" : "ACCEPTED",
+    );
+
+    const hasStoredSecondGuest = Boolean(currentGuest.secondaryGuestName);
+    setBringingPlusOne(
+      currentGuest.userType === "SINGLE_WITH_PLUS_ONE" ? hasStoredSecondGuest : false,
+    );
+    setPlusOneName(currentGuest.secondaryGuestName ?? "");
+    setSecondaryChoice(
+      currentGuest.secondaryAcceptanceStatus === "DECLINED" ? "DECLINED" : "ACCEPTED",
+    );
+    setBringingChildren(Boolean(currentGuest.bringingChildren));
+    setChildren(
+      currentGuest.children.map((child) => ({
+        id: child.id,
+        name: child.name,
+        age: String(child.age),
+        dietaryPreferences: child.dietaryPreferences ?? "",
+      })),
+    );
+  }
+
+  useEffect(() => {
+    loadCurrentGuest()
+      .then((currentGuest) => {
+        if (!currentGuest) return;
+        hydrateFromGuest(currentGuest);
+        setIsEditingSubmitted(false);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (guest?.userType === "SINGLE_WITH_PLUS_ONE" && primaryChoice === "DECLINED") {
+      setBringingPlusOne(false);
+      setPlusOneName("");
+    }
+  }, [guest?.userType, primaryChoice]);
+
+  async function handleLookup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch("/api/rsvp/auth/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.trim() }),
+      });
+
+      if (!response.ok) {
+        setError("We couldn't find that username. Please check your invitation details.");
+        return;
+      }
+
+      const data = (await response.json()) as { passwordIsSet: boolean };
+      setPasswordIsSet(data.passwordIsSet);
+      setPassword("");
+      setAuthStep("auth");
+    } catch {
+      setError("Could not start RSVP. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    setIsSubmitting(true);
+
+    try {
+      const endpoint = passwordIsSet ? "/api/rsvp/auth/login" : "/api/rsvp/auth/setup";
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
+
+      if (!response.ok) {
+        setError(
+          passwordIsSet
+            ? "Login failed. Please check your password."
+            : "Could not set your password.",
+        );
+        return;
+      }
+
+      const currentGuest = await loadCurrentGuest();
+      if (!currentGuest) {
+        setError("Logged in, but could not load your invitation.");
+        return;
+      }
+
+      hydrateFromGuest(currentGuest);
+      setIsEditingSubmitted(false);
+    } catch {
+      setError("Authentication failed. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleFinalize() {
+    setError("");
+    setSuccess("");
+    setIsSubmitting(true);
+
+    try {
+      if (!guest) {
+        setError("Please log in first.");
+        return;
+      }
+
+      if (guest.userType === "SINGLE_WITH_PLUS_ONE" && bringingPlusOne && !plusOneName.trim()) {
+        setError("Please provide the name of your plus one.");
+        return;
+      }
+
+      if (hasAcceptedGuest && bringingChildren && children.length === 0) {
+        setError("Please add at least one child or select no children.");
+        return;
+      }
+
+      if (
+        hasAcceptedGuest &&
+        bringingChildren &&
+        children.some((child) => !child.name.trim() || Number.isNaN(Number(child.age)))
+      ) {
+        setError("Please complete all child name and age fields.");
+        return;
+      }
+
+      const response = await fetch("/api/rsvp/me/finalize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          primaryAcceptanceStatus: primaryChoice,
+          bringingPlusOne: guest.userType === "SINGLE_WITH_PLUS_ONE" ? bringingPlusOne : undefined,
+          secondaryGuestName:
+            guest.userType === "SINGLE_WITH_PLUS_ONE" && bringingPlusOne
+              ? plusOneName
+              : guest.userType === "COUPLE"
+                ? guest.secondaryGuestName
+                : null,
+          secondaryAcceptanceStatus:
+            guest.userType === "COUPLE" ||
+            (guest.userType === "SINGLE_WITH_PLUS_ONE" && bringingPlusOne)
+              ? guest.userType === "SINGLE_WITH_PLUS_ONE"
+                ? "ACCEPTED"
+                : secondaryChoice
+              : null,
+          bringingChildren: hasAcceptedGuest ? bringingChildren : undefined,
+          children:
+            hasAcceptedGuest && bringingChildren
+              ? children.map((child) => ({
+                  name: child.name.trim(),
+                  age: Number(child.age),
+                  dietaryPreferences: child.dietaryPreferences.trim() || null,
+                }))
+              : [],
+        }),
+      });
+      const data = (await response.json()) as { error?: string; guest?: Guest };
+
+      if (!response.ok) {
+        setError(data.error ?? "Could not finalize RSVP.");
+        return;
+      }
+
+      if (data.guest) {
+        setGuest(data.guest);
+        setBringingChildren(Boolean(data.guest.bringingChildren));
+        setChildren(
+          data.guest.children.map((child) => ({
+            id: child.id,
+            name: child.name,
+            age: String(child.age),
+            dietaryPreferences: child.dietaryPreferences ?? "",
+          })),
+        );
+      }
+      setSuccess("RSVP complete. Thank you!");
+      setIsEditingSubmitted(false);
+    } catch {
+      setError("Could not finalize RSVP.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleLogout() {
+    setError("");
+    setSuccess("");
+    setIsSubmitting(true);
+
+    try {
+      await fetch("/api/rsvp/auth/logout", { method: "POST" });
+      setGuest(null);
+      setAuthStep("identify");
+      setPassword("");
+      setPasswordIsSet(null);
+      setBringingPlusOne(false);
+      setPlusOneName("");
+      setBringingChildren(false);
+      setChildren([]);
+      setIsEditingSubmitted(false);
+      setSuccess("Logged out. You can sign in with another invitation.");
+    } catch {
+      setError("Could not log out. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  function formatAcceptanceStatus(status: AcceptanceStatus) {
+    if (status === "ACCEPTED") return "Happily accepts";
+    if (status === "DECLINED") return "Regretfully declines";
+    return "Pending";
+  }
+
+  function handleEditRsvp() {
+    setError("");
+    setSuccess("");
+    setIsEditingSubmitted(true);
+  }
+
+  function addChild() {
+    setChildren((current) => [
+      ...current,
+      { name: "", age: "", dietaryPreferences: "" },
+    ]);
+  }
+
+  function removeChild(index: number) {
+    setChildren((current) => current.filter((_, childIndex) => childIndex !== index));
+  }
+
+  function updateChild(index: number, updates: Partial<Child>) {
+    setChildren((current) =>
+      current.map((child, childIndex) =>
+        childIndex === index ? { ...child, ...updates } : child,
+      ),
+    );
+  }
+
+  return (
+    <div className="w-full max-w-3xl rounded-xl border border-white/20 bg-white/10 p-6 sm:p-8 text-left text-white">
+      {guest ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/20 bg-[#0f1724]/60 px-4 py-3">
+          <p className="text-sm text-white/85">
+            Logged in as <span className="font-medium text-white">{guest.username}</span>
+          </p>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={isSubmitting}
+            className="rounded-md border border-white/30 px-3 py-1.5 text-sm text-white/90 hover:bg-white/10 disabled:opacity-50"
+          >
+            Logout
+          </button>
+        </div>
+      ) : null}
+
+      {!isAuthenticated && authStep === "identify" ? (
+        <form onSubmit={handleLookup} className="space-y-4">
+          <h2 className="text-2xl font-serif italic">Start your RSVP</h2>
+          <label className="block text-sm text-white/90" htmlFor="username">
+            Username from your invitation
+          </label>
+          <input
+            id="username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
+            required
+          />
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="rounded-md border border-white/30 bg-white/20 px-4 py-2 font-medium text-white transition hover:bg-white/40 disabled:opacity-50"
+          >
+            {isSubmitting ? "Checking..." : "Continue"}
+          </button>
+        </form>
+      ) : null}
+
+      {!isAuthenticated && authStep === "auth" ? (
+        <form onSubmit={handleAuth} className="space-y-4">
+          <h2 className="text-2xl font-serif italic">
+            {passwordIsSet ? "Log in to RSVP" : "Set your RSVP password"}
+          </h2>
+          <label className="block text-sm text-white/90" htmlFor="guest-password">
+            Password
+          </label>
+          <input
+            id="guest-password"
+            type="password"
+            autoComplete={passwordIsSet ? "current-password" : "new-password"}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
+            minLength={passwordIsSet ? 1 : 8}
+            required
+          />
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="rounded-md border border-white/30 bg-white/20 px-4 py-2 font-medium text-white transition hover:bg-white/40 disabled:opacity-50"
+          >
+            {isSubmitting
+              ? passwordIsSet
+                ? "Logging in..."
+                : "Saving..."
+              : passwordIsSet
+                ? "Log in"
+                : "Set password"}
+          </button>
+        </form>
+      ) : null}
+
+      {showSubmittedSummary && guest ? (
+        <div className="mt-4 space-y-6">
+          <h2 className="text-2xl font-serif italic">Your submitted RSVP</h2>
+          <div className="space-y-4 rounded-md border border-white/20 bg-[#0f1724]/50 p-4">
+            <div>
+              <p className="text-sm uppercase tracking-wide text-white/60">Invite summary</p>
+              <div className="mt-2 space-y-2">
+                {inviteeSummary.map((invitee) => (
+                  <div
+                    key={invitee.name}
+                    className="flex items-center justify-between rounded-sm border border-white/10 px-3 py-2 text-sm"
+                  >
+                    <span>{invitee.name}</span>
+                    <span className="text-white/80">
+                      {invitee.isPlusOne
+                        ? "Plus one"
+                        : formatAcceptanceStatus(invitee.status)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-sm uppercase tracking-wide text-white/60">Children</p>
+              {guest.bringingChildren ? (
+                guest.children.length > 0 ? (
+                  <div className="mt-2 space-y-2">
+                    {guest.children.map((child) => (
+                      <div
+                        key={child.id}
+                        className="rounded-sm border border-white/10 px-3 py-2 text-sm"
+                      >
+                        <p className="font-medium">{child.name}</p>
+                        <p className="text-white/80">Age: {child.age}</p>
+                        {child.dietaryPreferences ? (
+                          <p className="text-white/80">Dietary: {child.dietaryPreferences}</p>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm text-white/80">Children will attend.</p>
+                )
+              ) : (
+                <p className="mt-2 text-sm text-white/80">No children attending.</p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleEditRsvp}
+            disabled={isSubmitting}
+            className="rounded-md border border-white/30 px-4 py-2 text-sm text-white/90 hover:bg-white/10 disabled:opacity-50"
+          >
+            Edit my RSVP
+          </button>
+        </div>
+      ) : null}
+
+      {isAuthenticated && !showSubmittedSummary && guest ? (
+        <div className="mt-4 space-y-6">
+          <h2 className="text-2xl font-serif italic">Your invitation</h2>
+
+          <div className="space-y-3">
+            <p className="font-medium">{guest.primaryGuestName}</p>
+            <div className="flex gap-4 text-sm">
+              <label><input type="radio" checked={primaryChoice === "ACCEPTED"} onChange={() => setPrimaryChoice("ACCEPTED")} /> Happily accepts</label>
+              <label><input type="radio" checked={primaryChoice === "DECLINED"} onChange={() => setPrimaryChoice("DECLINED")} /> Regretfully declines</label>
+            </div>
+          </div>
+
+          {guest.userType === "COUPLE" && guest.secondaryGuestName ? (
+            <div className="space-y-3">
+              <p className="font-medium">{guest.secondaryGuestName}</p>
+              <div className="flex gap-4 text-sm">
+                <label><input type="radio" checked={secondaryChoice === "ACCEPTED"} onChange={() => setSecondaryChoice("ACCEPTED")} /> Happily accepts</label>
+                <label><input type="radio" checked={secondaryChoice === "DECLINED"} onChange={() => setSecondaryChoice("DECLINED")} /> Regretfully declines</label>
+              </div>
+            </div>
+          ) : null}
+
+          {guest.userType === "SINGLE_WITH_PLUS_ONE" ? (
+            <div className="space-y-3">
+              <p className="font-medium">Will you bring a plus one?</p>
+              <div className="flex gap-4 text-sm">
+                <label><input type="radio" checked={bringingPlusOne} onChange={() => setBringingPlusOne(true)} disabled={primaryChoice === "DECLINED"} /> Yes</label>
+                <label><input type="radio" checked={!bringingPlusOne} onChange={() => setBringingPlusOne(false)} /> No</label>
+              </div>
+              {primaryChoice === "DECLINED" ? (
+                <p className="text-sm text-white/75">
+                  Plus one is only available when the primary guest accepts.
+                </p>
+              ) : null}
+              {bringingPlusOne ? (
+                <div className="space-y-3">
+                  <input
+                    value={plusOneName}
+                    onChange={(event) => setPlusOneName(event.target.value)}
+                    placeholder="Plus one full name"
+                    className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
+                    required
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+        </div>
+      ) : null}
+
+      {shouldShowChildrenSection ? (
+        <div className="mt-10 space-y-6 border-t border-white/10 pt-8">
+          <h2 className="text-2xl font-serif italic">Are you bringing children?</h2>
+          <div className="flex gap-4 text-sm">
+            <label><input type="radio" checked={bringingChildren} onChange={() => setBringingChildren(true)} /> Yes</label>
+            <label><input type="radio" checked={!bringingChildren} onChange={() => setBringingChildren(false)} /> No</label>
+          </div>
+
+          {bringingChildren ? (
+            <div className="space-y-4">
+              {children.map((child, index) => (
+                <div key={`${child.id ?? "new"}-${index}`} className="rounded-md border border-white/15 p-4 space-y-3">
+                  <input
+                    value={child.name}
+                    onChange={(event) => updateChild(index, { name: event.target.value })}
+                    placeholder="Child name"
+                    className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
+                    required
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={17}
+                    value={child.age}
+                    onChange={(event) => updateChild(index, { age: event.target.value })}
+                    placeholder="Age"
+                    className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
+                    required
+                  />
+                  <input
+                    value={child.dietaryPreferences}
+                    onChange={(event) =>
+                      updateChild(index, { dietaryPreferences: event.target.value })
+                    }
+                    placeholder="Dietary preferences (optional)"
+                    className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeChild(index)}
+                    className="text-sm text-rose-200 underline"
+                  >
+                    Remove child
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={addChild}
+                className="rounded-md border border-white/30 px-3 py-2 text-sm"
+              >
+                Add child
+              </button>
+            </div>
+          ) : null}
+
+        </div>
+      ) : null}
+
+      {shouldShowFinalizeSection ? (
+        <div className="mt-10 space-y-4 border-t border-white/10 pt-8">
+          <h2 className="text-2xl font-serif italic">Finalize your RSVP</h2>
+          <p className="text-white/85">
+            Everything looks good. Submit when you are ready.
+          </p>
+          <button
+            type="button"
+            onClick={handleFinalize}
+            disabled={isSubmitting}
+            className="rounded-md border border-white/30 bg-white/20 px-4 py-2 font-medium text-white transition hover:bg-white/40 disabled:opacity-50"
+          >
+            {isSubmitting ? "Submitting..." : "Complete RSVP"}
+          </button>
+        </div>
+      ) : null}
+
+      {error ? <p className="mt-5 text-sm text-rose-300">{error}</p> : null}
+      {success ? <p className="mt-5 text-sm text-emerald-300">{success}</p> : null}
+    </div>
+  );
+}

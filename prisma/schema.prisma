@@ -48,17 +48,37 @@ model Room {
 model RsvpGuest {
   id                 String           @id @default(cuid())
   username           String           @unique
+  passwordHash       String?
+  passwordSetAt      DateTime?
   userType           RsvpUserType
   primaryGuestName   String
   secondaryGuestName String?
   acceptanceStatus   AcceptanceStatus @default(PENDING)
+  primaryAcceptanceStatus   AcceptanceStatus  @default(PENDING)
+  secondaryAcceptanceStatus AcceptanceStatus?
+  bringingChildren          Boolean?
+  respondedAt               DateTime?
   roomOfferStatus    RoomOfferStatus  @default(NONE)
   roomId             String?
   room               Room?            @relation("AssignedRoom", fields: [roomId], references: [id])
   lastRejectedRoomId String?
   lastRejectedRoom   Room?            @relation("LastRejectedRoom", fields: [lastRejectedRoomId], references: [id])
+  children           RsvpChild[]
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
   @@index([roomId])
+}
+
+model RsvpChild {
+  id                 String   @id @default(cuid())
+  rsvpGuestId        String
+  rsvpGuest          RsvpGuest @relation(fields: [rsvpGuestId], references: [id], onDelete: Cascade)
+  name               String
+  age                Int
+  dietaryPreferences String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([rsvpGuestId])
 }

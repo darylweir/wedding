@@ -18,6 +18,8 @@ Required values:
 - `DATABASE_URL`: Postgres connection string
 - `ADMIN_PASSWORD`: admin page password
 - `ADMIN_SESSION_SECRET`: long random secret used to sign admin session cookies
+- `GUEST_SESSION_SECRET`: long random secret used to sign guest RSVP session cookies
+- `RSVP_FLOW_ENABLED`: set to `true` to enable the public RSVP flow at `/rsvp`
 
 ## Local Development
 

@@ -30,10 +30,10 @@ const updateRsvpSchema = z
       });
     }
 
-    if (value.userType !== RsvpUserType.COUPLE && secondaryName.length > 0) {
+    if (value.userType === RsvpUserType.SINGLE && secondaryName.length > 0) {
       context.addIssue({
         code: "custom",
-        message: "Second guest name is only allowed for couple RSVP users",
+        message: "Second guest name is not allowed for single RSVP users",
         path: ["secondaryGuestName"],
       });
     }
@@ -105,9 +105,9 @@ export async function PATCH(request: Request, { params }: Params) {
             userType: parsedBody.data.userType,
             primaryGuestName: parsedBody.data.primaryGuestName,
             secondaryGuestName:
-              parsedBody.data.userType === RsvpUserType.COUPLE
-                ? parsedBody.data.secondaryGuestName?.trim() || null
-                : null,
+              parsedBody.data.userType === RsvpUserType.SINGLE
+                ? null
+                : parsedBody.data.secondaryGuestName?.trim() || null,
             acceptanceStatus: parsedBody.data.acceptanceStatus,
             lastRejectedRoomId: existing.roomId,
             roomId: null,
@@ -156,9 +156,9 @@ export async function PATCH(request: Request, { params }: Params) {
           userType: parsedBody.data.userType,
           primaryGuestName: parsedBody.data.primaryGuestName,
           secondaryGuestName:
-            parsedBody.data.userType === RsvpUserType.COUPLE
-              ? parsedBody.data.secondaryGuestName?.trim() || null
-              : null,
+            parsedBody.data.userType === RsvpUserType.SINGLE
+              ? null
+              : parsedBody.data.secondaryGuestName?.trim() || null,
           acceptanceStatus: parsedBody.data.acceptanceStatus,
           roomId: requestedRoomId,
           roomOfferStatus: nextRoomOfferStatus,
