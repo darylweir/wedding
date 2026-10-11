@@ -23,6 +23,10 @@ type Guest = {
   primaryGuestName: string;
   secondaryGuestName: string | null;
   acceptanceStatus: "PENDING" | "ACCEPTED" | "DECLINED";
+  primaryAcceptanceStatus: "PENDING" | "ACCEPTED" | "DECLINED";
+  secondaryAcceptanceStatus: "PENDING" | "ACCEPTED" | "DECLINED" | null;
+  respondedAt: string | null;
+  childCount: number;
   roomOfferStatus: "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
   roomName: string | null;
   wantsFridayNight: boolean | null;

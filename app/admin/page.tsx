@@ -7,7 +7,10 @@ export default async function AdminPage() {
 
   const guests = await db.rsvpGuest.findMany({
     orderBy: { createdAt: "desc" },
-    include: { room: true },
+    include: {
+      room: true,
+      _count: { select: { children: true } },
+    },
   });
 
   const rooms = await db.room.findMany({
@@ -40,6 +43,10 @@ export default async function AdminPage() {
             primaryGuestName: guest.primaryGuestName,
             secondaryGuestName: guest.secondaryGuestName,
             acceptanceStatus: guest.acceptanceStatus,
+            primaryAcceptanceStatus: guest.primaryAcceptanceStatus,
+            secondaryAcceptanceStatus: guest.secondaryAcceptanceStatus,
+            respondedAt: guest.respondedAt?.toISOString() ?? null,
+            childCount: guest._count.children,
             roomOfferStatus: guest.roomOfferStatus,
             roomName: guest.room?.name ?? null,
             wantsFridayNight: guest.wantsFridayNight,

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminGuestSummary from "@/components/admin/AdminGuestSummary";
 
 type AcceptanceStatus = "PENDING" | "ACCEPTED" | "DECLINED";
 type RsvpUserType = "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
@@ -14,6 +15,10 @@ type Guest = {
   primaryGuestName: string;
   secondaryGuestName: string | null;
   acceptanceStatus: AcceptanceStatus;
+  primaryAcceptanceStatus: AcceptanceStatus;
+  secondaryAcceptanceStatus: AcceptanceStatus | null;
+  respondedAt: string | null;
+  childCount: number;
   roomOfferStatus: "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
   roomName: string | null;
   wantsFridayNight: boolean | null;
@@ -145,6 +150,18 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
 
   return (
     <div className="space-y-8">
+      <AdminGuestSummary
+        guests={guests.map((guest) => ({
+          userType: guest.userType,
+          acceptanceStatus: guest.acceptanceStatus,
+          primaryAcceptanceStatus: guest.primaryAcceptanceStatus,
+          secondaryAcceptanceStatus: guest.secondaryAcceptanceStatus,
+          secondaryGuestName: guest.secondaryGuestName,
+          respondedAt: guest.respondedAt,
+          childCount: guest.childCount,
+        }))}
+      />
+
       <form
         onSubmit={handleCreate}
         className="space-y-4 rounded-xl border border-white/20 bg-white/10 p-6"
