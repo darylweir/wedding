@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
+import { serializeGuest } from "@/lib/serialize-guest";
 
 const updateRsvpSchema = z
   .object({
@@ -68,7 +69,7 @@ export async function GET(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "RSVP user not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ guest });
+  return NextResponse.json({ guest: serializeGuest(guest) });
 }
 
 export async function PATCH(request: Request, { params }: Params) {
@@ -112,6 +113,9 @@ export async function PATCH(request: Request, { params }: Params) {
             lastRejectedRoomId: existing.roomId,
             roomId: null,
             roomOfferStatus: RoomOfferStatus.REJECTED,
+            wantsFridayNight: null,
+            wantsSaturdayNight: null,
+            wantsSundayNight: null,
           },
         });
       }
@@ -143,11 +147,25 @@ export async function PATCH(request: Request, { params }: Params) {
         }
       }
 
-      const nextRoomOfferStatus = requestedRoomId
-        ? RoomOfferStatus.OFFERED
-        : existing.roomOfferStatus === RoomOfferStatus.REJECTED
-          ? RoomOfferStatus.REJECTED
-          : RoomOfferStatus.NONE;
+      let nextRoomOfferStatus: RoomOfferStatus;
+      let shouldClearNights = false;
+
+      if (!requestedRoomId) {
+        nextRoomOfferStatus =
+          existing.roomOfferStatus === RoomOfferStatus.REJECTED
+            ? RoomOfferStatus.REJECTED
+            : RoomOfferStatus.NONE;
+        shouldClearNights = Boolean(existing.roomId) || existing.wantsFridayNight !== null;
+      } else if (roomChanged) {
+        // New or re-assigned room offer — guest must respond again.
+        nextRoomOfferStatus = RoomOfferStatus.OFFERED;
+        shouldClearNights = true;
+      } else {
+        nextRoomOfferStatus =
+          existing.roomOfferStatus === RoomOfferStatus.ACCEPTED
+            ? RoomOfferStatus.ACCEPTED
+            : RoomOfferStatus.OFFERED;
+      }
 
       return tx.rsvpGuest.update({
         where: { id },
@@ -162,11 +180,18 @@ export async function PATCH(request: Request, { params }: Params) {
           acceptanceStatus: parsedBody.data.acceptanceStatus,
           roomId: requestedRoomId,
           roomOfferStatus: nextRoomOfferStatus,
+          ...(shouldClearNights
+            ? {
+                wantsFridayNight: null,
+                wantsSaturdayNight: null,
+                wantsSundayNight: null,
+              }
+            : {}),
         },
       });
     });
 
-    return NextResponse.json({ guest: updatedGuest });
+    return NextResponse.json({ guest: serializeGuest(updatedGuest) });
   } catch (error) {
     if (error instanceof Error && error.message === "RSVP_NOT_FOUND") {
       return NextResponse.json({ error: "RSVP user not found" }, { status: 404 });

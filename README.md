@@ -126,9 +126,10 @@ docker volume rm wedding_postgres_data
 - `primaryGuestName` (required)
 - `secondaryGuestName` (nullable, used for `COUPLE`)
 - `acceptanceStatus` (`PENDING`, `ACCEPTED`, `DECLINED`)
-- `roomOfferStatus` (`NONE`, `OFFERED`, `REJECTED`)
+- `roomOfferStatus` (`NONE`, `OFFERED`, `ACCEPTED`, `REJECTED`)
 - `roomId` (nullable room assignment, null means own accommodation)
 - `lastRejectedRoomId` (nullable reference to last rejected room offer)
+- `wantsFridayNight` / `wantsSaturdayNight` / `wantsSundayNight` (nullable booleans; set when a room offer is accepted)
 - `createdAt`, `updatedAt`
 
 `Room`:
@@ -144,11 +145,17 @@ docker volume rm wedding_postgres_data
 ### Room assignment behavior
 - Room assignment capacity is enforced by `assignmentLimit`.
 - Capacity is counted by RSVP record count (not per-person headcount).
-- If a room offer is rejected:
+- Guests with an active room assignment see the offer during RSVP after they accept attendance:
+  - Couples: shown if at least one guest accepts
+  - Single / plus-one: shown only if the primary guest accepts
+- Guests can accept the whole weekend (Fri–Mon), selected nights, or decline the room.
+- If a room offer is rejected (guest declines the room, or RSVPs no while assigned):
   - RSVP `roomOfferStatus` becomes `REJECTED`
   - `lastRejectedRoomId` stores which room was rejected
+  - Night preferences are cleared
   - `roomId` is cleared so the room can be reassigned
-- RSVP list shows assigned room name, or `Own accommodation` when no room is assigned.
+- Re-assigning a room from admin resets the offer to `OFFERED` and clears night preferences.
+- RSVP list shows assigned room name (with nights when accepted), or `Own accommodation` when no room is assigned.
 
 ## Deploying to Vercel
 

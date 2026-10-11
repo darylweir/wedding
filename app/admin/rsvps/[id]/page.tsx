@@ -34,9 +34,20 @@ export default async function AdminRsvpEditPage({ params }: PageProps) {
       <div className="mx-auto max-w-4xl">
         <AdminRsvpEditor
           guest={{
-            ...guest,
+            id: guest.id,
+            username: guest.username,
+            userType: guest.userType,
+            primaryGuestName: guest.primaryGuestName,
+            secondaryGuestName: guest.secondaryGuestName,
+            acceptanceStatus: guest.acceptanceStatus,
+            roomOfferStatus: guest.roomOfferStatus,
+            roomId: guest.roomId,
             roomName: guest.room?.name ?? null,
             lastRejectedRoomName: guest.lastRejectedRoom?.name ?? null,
+            wantsFridayNight: guest.wantsFridayNight,
+            wantsSaturdayNight: guest.wantsSaturdayNight,
+            wantsSundayNight: guest.wantsSundayNight,
+            passwordIsSet: Boolean(guest.passwordHash),
             createdAt: guest.createdAt.toISOString(),
             updatedAt: guest.updatedAt.toISOString(),
           }}

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
+import { serializeGuest, serializeGuests } from "@/lib/serialize-guest";
 
 const baseRsvpSchema = z.object({
   username: z
@@ -57,7 +58,7 @@ export async function GET() {
     include: { room: true },
   });
 
-  return NextResponse.json({ guests });
+  return NextResponse.json({ guests: serializeGuests(guests) });
 }
 
 export async function POST(request: Request) {
@@ -108,7 +109,7 @@ export async function POST(request: Request) {
       });
     });
 
-    return NextResponse.json({ guest }, { status: 201 });
+    return NextResponse.json({ guest: serializeGuest(guest) }, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === "ROOM_NOT_FOUND") {
       return NextResponse.json({ error: "Assigned room not found" }, { status: 404 });

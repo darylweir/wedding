@@ -13,13 +13,37 @@ type Guest = {
   primaryGuestName: string;
   secondaryGuestName: string | null;
   acceptanceStatus: AcceptanceStatus;
-  roomOfferStatus: "NONE" | "OFFERED" | "REJECTED";
+  roomOfferStatus: "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
   roomId: string | null;
   roomName: string | null;
   lastRejectedRoomName: string | null;
+  wantsFridayNight: boolean | null;
+  wantsSaturdayNight: boolean | null;
+  wantsSundayNight: boolean | null;
+  passwordIsSet: boolean;
   createdAt: string;
   updatedAt: string;
 };
+
+function formatAcceptedNights(guest: Guest) {
+  if (guest.roomOfferStatus !== "ACCEPTED") return null;
+
+  if (
+    guest.wantsFridayNight &&
+    guest.wantsSaturdayNight &&
+    guest.wantsSundayNight
+  ) {
+    return "Whole weekend (Fri–Mon)";
+  }
+
+  const nights = [
+    guest.wantsFridayNight ? "Fri" : null,
+    guest.wantsSaturdayNight ? "Sat" : null,
+    guest.wantsSundayNight ? "Sun" : null,
+  ].filter(Boolean);
+
+  return nights.length > 0 ? nights.join(", ") : "Accepted (nights unspecified)";
+}
 
 type AdminRsvpEditorProps = {
   guest: Guest;
@@ -48,8 +72,11 @@ export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) 
   );
   const [roomId, setRoomId] = useState<string>(guest.roomId ?? "");
   const [error, setError] = useState("");
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [passwordIsSet, setPasswordIsSet] = useState(guest.passwordIsSet);
   const [isSaving, setIsSaving] = useState(false);
   const [isRejectingRoom, setIsRejectingRoom] = useState(false);
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -130,6 +157,44 @@ export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) 
       setIsRejectingRoom(false);
     }
   }
+
+  async function handleResetPassword() {
+    if (!passwordIsSet) return;
+
+    const confirmed = window.confirm(
+      "Reset this guest's password? They will be signed out and must choose a new password the next time they open their RSVP.",
+    );
+    if (!confirmed) return;
+
+    setError("");
+    setPasswordMessage("");
+    setIsResettingPassword(true);
+
+    try {
+      const response = await fetch(`/api/admin/rsvps/${guest.id}/reset-password`, {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+        setError(payload?.error ?? "Could not reset password.");
+        return;
+      }
+
+      setPasswordIsSet(false);
+      setPasswordMessage(
+        "Password reset. This guest can choose a new password the next time they open their RSVP.",
+      );
+    } catch {
+      setError("Could not reset password.");
+    } finally {
+      setIsResettingPassword(false);
+    }
+  }
+
+  const acceptedNightsLabel = formatAcceptedNights(guest);
 
   return (
     <form
@@ -213,8 +278,28 @@ export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) 
       </div>
       <p className="text-xs text-white/70">
         Room offer status: {guest.roomOfferStatus}
+        {acceptedNightsLabel ? ` • Nights: ${acceptedNightsLabel}` : ""}
         {guest.lastRejectedRoomName ? ` • Last rejected: ${guest.lastRejectedRoomName}` : ""}
       </p>
+      <div className="space-y-2 rounded-md border border-white/10 bg-[#0f1724] p-4">
+        <p className="text-sm text-white/90">
+          Password: {passwordIsSet ? "Set" : "Not set"}
+        </p>
+        <p className="text-xs text-white/70">
+          {passwordIsSet
+            ? "Resetting signs this guest out. They choose a new password the next time they open their RSVP."
+            : "This guest will choose a password the next time they open their RSVP."}
+        </p>
+        {passwordMessage ? <p className="text-sm text-emerald-300">{passwordMessage}</p> : null}
+        <button
+          type="button"
+          onClick={handleResetPassword}
+          className="rounded-md border border-amber-300/60 px-4 py-2 text-amber-100 hover:bg-amber-300/20 disabled:opacity-50"
+          disabled={!passwordIsSet || isResettingPassword}
+        >
+          {isResettingPassword ? "Resetting..." : "Reset password"}
+        </button>
+      </div>
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
       <div className="flex gap-3">
         <button

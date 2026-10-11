@@ -1,25 +1,55 @@
-import { AcceptanceStatus, RsvpUserType } from "@prisma/client";
+import { AcceptanceStatus, RoomOfferStatus, RsvpUserType } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ensureRsvpFlowEnabled, requireGuestSession } from "@/app/api/rsvp/_shared";
 import { db } from "@/lib/db";
+import { serializeGuest } from "@/lib/serialize-guest";
 
-const finalizeSchema = z.object({
-  primaryAcceptanceStatus: z.enum(["ACCEPTED", "DECLINED"]),
-  bringingPlusOne: z.boolean().optional(),
-  secondaryGuestName: z.string().trim().max(120).optional().nullable(),
-  secondaryAcceptanceStatus: z.enum(["ACCEPTED", "DECLINED"]).optional().nullable(),
-  bringingChildren: z.boolean().optional(),
-  children: z
-    .array(
-      z.object({
-        name: z.string().trim().min(1).max(120),
-        age: z.number().int().min(0).max(17),
-        dietaryPreferences: z.string().trim().max(300).optional().nullable(),
-      }),
-    )
-    .default([]),
-});
+const finalizeSchema = z
+  .object({
+    primaryAcceptanceStatus: z.enum(["ACCEPTED", "DECLINED"]),
+    bringingPlusOne: z.boolean().optional(),
+    secondaryGuestName: z.string().trim().max(120).optional().nullable(),
+    secondaryAcceptanceStatus: z.enum(["ACCEPTED", "DECLINED"]).optional().nullable(),
+    bringingChildren: z.boolean().optional(),
+    children: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(120),
+          age: z.number().int().min(0).max(17),
+          dietaryPreferences: z.string().trim().max(300).optional().nullable(),
+        }),
+      )
+      .default([]),
+    roomDecision: z.enum(["FULL_WEEKEND", "SELECTED_NIGHTS", "DECLINED"]).optional(),
+    nights: z
+      .object({
+        friday: z.boolean(),
+        saturday: z.boolean(),
+        sunday: z.boolean(),
+      })
+      .optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.roomDecision === "SELECTED_NIGHTS") {
+      if (!value.nights) {
+        context.addIssue({
+          code: "custom",
+          message: "Please choose which nights you want the room",
+          path: ["nights"],
+        });
+        return;
+      }
+
+      if (!value.nights.friday && !value.nights.saturday && !value.nights.sunday) {
+        context.addIssue({
+          code: "custom",
+          message: "Please select at least one night",
+          path: ["nights"],
+        });
+      }
+    }
+  });
 
 function deriveAggregateStatus(statuses: AcceptanceStatus[]) {
   if (statuses.some((status) => status === AcceptanceStatus.ACCEPTED)) {
@@ -31,6 +61,21 @@ function deriveAggregateStatus(statuses: AcceptanceStatus[]) {
   }
 
   return AcceptanceStatus.PENDING;
+}
+
+function guestQualifiesForRoomOffer(params: {
+  userType: RsvpUserType;
+  primaryStatus: AcceptanceStatus;
+  secondaryStatus: AcceptanceStatus | null;
+}) {
+  if (params.userType === RsvpUserType.COUPLE) {
+    return (
+      params.primaryStatus === AcceptanceStatus.ACCEPTED ||
+      params.secondaryStatus === AcceptanceStatus.ACCEPTED
+    );
+  }
+
+  return params.primaryStatus === AcceptanceStatus.ACCEPTED;
 }
 
 export async function POST(request: Request) {
@@ -46,7 +91,11 @@ export async function POST(request: Request) {
   const parsedBody = finalizeSchema.safeParse(json);
 
   if (!parsedBody.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    const firstIssue = parsedBody.error.issues[0];
+    return NextResponse.json(
+      { error: firstIssue?.message ?? "Invalid request" },
+      { status: 400 },
+    );
   }
 
   const guest = await db.rsvpGuest.findUnique({
@@ -55,6 +104,8 @@ export async function POST(request: Request) {
       id: true,
       userType: true,
       secondaryGuestName: true,
+      roomId: true,
+      roomOfferStatus: true,
     },
   });
 
@@ -122,6 +173,15 @@ export async function POST(request: Request) {
 
   const acceptanceStatus = deriveAggregateStatus(statuses);
   const atLeastOneAccepted = acceptanceStatus === AcceptanceStatus.ACCEPTED;
+  const qualifiesForRoomOffer = guestQualifiesForRoomOffer({
+    userType: guest.userType,
+    primaryStatus,
+    secondaryStatus: nextSecondaryStatus,
+  });
+  const hasActiveRoomOffer =
+    Boolean(guest.roomId) &&
+    (guest.roomOfferStatus === RoomOfferStatus.OFFERED ||
+      guest.roomOfferStatus === RoomOfferStatus.ACCEPTED);
 
   if (atLeastOneAccepted && typeof parsedBody.data.bringingChildren !== "boolean") {
     return NextResponse.json(
@@ -142,6 +202,51 @@ export async function POST(request: Request) {
       { error: "Children details are only needed when someone is attending" },
       { status: 400 },
     );
+  }
+
+  if (qualifiesForRoomOffer && hasActiveRoomOffer && !parsedBody.data.roomDecision) {
+    return NextResponse.json(
+      { error: "Please choose whether you want the offered room" },
+      { status: 400 },
+    );
+  }
+
+  let roomUpdate: {
+    roomId: string | null;
+    roomOfferStatus: RoomOfferStatus;
+    lastRejectedRoomId?: string | null;
+    wantsFridayNight: boolean | null;
+    wantsSaturdayNight: boolean | null;
+    wantsSundayNight: boolean | null;
+  } | null = null;
+
+  if (hasActiveRoomOffer) {
+    if (!qualifiesForRoomOffer || parsedBody.data.roomDecision === "DECLINED") {
+      roomUpdate = {
+        roomId: null,
+        roomOfferStatus: RoomOfferStatus.REJECTED,
+        lastRejectedRoomId: guest.roomId,
+        wantsFridayNight: null,
+        wantsSaturdayNight: null,
+        wantsSundayNight: null,
+      };
+    } else if (parsedBody.data.roomDecision === "FULL_WEEKEND") {
+      roomUpdate = {
+        roomId: guest.roomId,
+        roomOfferStatus: RoomOfferStatus.ACCEPTED,
+        wantsFridayNight: true,
+        wantsSaturdayNight: true,
+        wantsSundayNight: true,
+      };
+    } else if (parsedBody.data.roomDecision === "SELECTED_NIGHTS" && parsedBody.data.nights) {
+      roomUpdate = {
+        roomId: guest.roomId,
+        roomOfferStatus: RoomOfferStatus.ACCEPTED,
+        wantsFridayNight: parsedBody.data.nights.friday,
+        wantsSaturdayNight: parsedBody.data.nights.saturday,
+        wantsSundayNight: parsedBody.data.nights.sunday,
+      };
+    }
   }
 
   const updatedGuest = await db.$transaction(async (tx) => {
@@ -172,14 +277,16 @@ export async function POST(request: Request) {
         acceptanceStatus,
         bringingChildren: atLeastOneAccepted ? parsedBody.data.bringingChildren! : null,
         respondedAt: new Date(),
+        ...(roomUpdate ?? {}),
       },
       include: {
         children: {
           orderBy: { createdAt: "asc" },
         },
+        room: true,
       },
     });
   });
 
-  return NextResponse.json({ guest: updatedGuest, ok: true });
+  return NextResponse.json({ guest: serializeGuest(updatedGuest), ok: true });
 }

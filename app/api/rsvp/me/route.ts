@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ensureRsvpFlowEnabled, requireGuestSession } from "@/app/api/rsvp/_shared";
 import { db } from "@/lib/db";
+import { serializeGuest } from "@/lib/serialize-guest";
 
 const decisionSchema = z.object({
   primaryAcceptanceStatus: z.enum(["ACCEPTED", "DECLINED"]),
@@ -38,6 +39,7 @@ export async function GET() {
       children: {
         orderBy: { createdAt: "asc" },
       },
+      room: true,
     },
   });
 
@@ -45,7 +47,7 @@ export async function GET() {
     return NextResponse.json({ error: "Guest not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ guest });
+  return NextResponse.json({ guest: serializeGuest(guest) });
 }
 
 export async function PATCH(request: Request) {
@@ -165,5 +167,5 @@ export async function PATCH(request: Request) {
     });
   });
 
-  return NextResponse.json({ guest: updatedGuest });
+  return NextResponse.json({ guest: serializeGuest(updatedGuest) });
 }

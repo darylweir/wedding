@@ -28,6 +28,7 @@ enum RsvpUserType {
 enum RoomOfferStatus {
   NONE
   OFFERED
+  ACCEPTED
   REJECTED
 }
 
@@ -63,6 +64,9 @@ model RsvpGuest {
   room               Room?            @relation("AssignedRoom", fields: [roomId], references: [id])
   lastRejectedRoomId String?
   lastRejectedRoom   Room?            @relation("LastRejectedRoom", fields: [lastRejectedRoomId], references: [id])
+  wantsFridayNight   Boolean?
+  wantsSaturdayNight Boolean?
+  wantsSundayNight   Boolean?
   children           RsvpChild[]
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt

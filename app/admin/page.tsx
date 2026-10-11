@@ -34,8 +34,17 @@ export default async function AdminPage() {
             assignedCount: room._count.assignedGuests,
           }))}
           initialGuests={guests.map((guest) => ({
-            ...guest,
+            id: guest.id,
+            username: guest.username,
+            userType: guest.userType,
+            primaryGuestName: guest.primaryGuestName,
+            secondaryGuestName: guest.secondaryGuestName,
+            acceptanceStatus: guest.acceptanceStatus,
+            roomOfferStatus: guest.roomOfferStatus,
             roomName: guest.room?.name ?? null,
+            wantsFridayNight: guest.wantsFridayNight,
+            wantsSaturdayNight: guest.wantsSaturdayNight,
+            wantsSundayNight: guest.wantsSundayNight,
             createdAt: guest.createdAt.toISOString(),
             updatedAt: guest.updatedAt.toISOString(),
           }))}

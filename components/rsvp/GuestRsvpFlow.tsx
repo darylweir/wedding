@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type AcceptanceStatus = "PENDING" | "ACCEPTED" | "DECLINED";
 type RsvpUserType = "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
+type RoomOfferStatus = "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
+type RoomDecision = "FULL_WEEKEND" | "SELECTED_NIGHTS" | "DECLINED";
 
 type Child = {
   id?: string;
@@ -18,6 +20,15 @@ type InviteeSummaryItem = {
   isPlusOne?: boolean;
 };
 
+type RoomDetails = {
+  id: string;
+  name: string;
+  floor: number;
+  hasEnsuiteBathroom: boolean;
+  bedType: string;
+  allowsCampBedsForChildren: boolean;
+};
+
 type Guest = {
   id: string;
   username: string;
@@ -28,6 +39,12 @@ type Guest = {
   secondaryAcceptanceStatus: AcceptanceStatus | null;
   bringingChildren: boolean | null;
   respondedAt: string | null;
+  roomOfferStatus: RoomOfferStatus;
+  roomId: string | null;
+  wantsFridayNight: boolean | null;
+  wantsSaturdayNight: boolean | null;
+  wantsSundayNight: boolean | null;
+  room: RoomDetails | null;
   children: Array<{
     id: string;
     name: string;
@@ -35,6 +52,59 @@ type Guest = {
     dietaryPreferences: string | null;
   }>;
 };
+
+function deriveRoomDecision(guest: Guest): RoomDecision | null {
+  if (
+    !guest.roomId ||
+    (guest.roomOfferStatus !== "OFFERED" && guest.roomOfferStatus !== "ACCEPTED")
+  ) {
+    return null;
+  }
+
+  if (guest.roomOfferStatus !== "ACCEPTED") {
+    return null;
+  }
+
+  if (
+    guest.wantsFridayNight &&
+    guest.wantsSaturdayNight &&
+    guest.wantsSundayNight
+  ) {
+    return "FULL_WEEKEND";
+  }
+
+  return "SELECTED_NIGHTS";
+}
+
+function formatNightsSummary(guest: Guest) {
+  if (guest.roomOfferStatus === "REJECTED") {
+    return "Declined room offer";
+  }
+
+  if (guest.roomOfferStatus === "OFFERED") {
+    return "Response needed";
+  }
+
+  if (guest.roomOfferStatus !== "ACCEPTED") {
+    return null;
+  }
+
+  if (
+    guest.wantsFridayNight &&
+    guest.wantsSaturdayNight &&
+    guest.wantsSundayNight
+  ) {
+    return "Whole weekend (Friday to Monday)";
+  }
+
+  const nights = [
+    guest.wantsFridayNight ? "Friday night" : null,
+    guest.wantsSaturdayNight ? "Saturday night" : null,
+    guest.wantsSundayNight ? "Sunday night" : null,
+  ].filter(Boolean);
+
+  return nights.length > 0 ? nights.join(", ") : "Accepted room offer";
+}
 
 export default function GuestRsvpFlow() {
   const [authStep, setAuthStep] = useState<"identify" | "auth">("identify");
@@ -53,6 +123,10 @@ export default function GuestRsvpFlow() {
   const [plusOneName, setPlusOneName] = useState("");
   const [bringingChildren, setBringingChildren] = useState<boolean>(false);
   const [children, setChildren] = useState<Child[]>([]);
+  const [roomDecision, setRoomDecision] = useState<RoomDecision | null>(null);
+  const [wantsFridayNight, setWantsFridayNight] = useState(false);
+  const [wantsSaturdayNight, setWantsSaturdayNight] = useState(false);
+  const [wantsSundayNight, setWantsSundayNight] = useState(false);
 
   const inviteeSummary = useMemo(() => {
     if (!guest) return [];
@@ -75,6 +149,16 @@ export default function GuestRsvpFlow() {
     return summary;
   }, [guest]);
 
+  const qualifiesForRoomOffer = useMemo(() => {
+    if (!guest) return false;
+
+    if (guest.userType === "COUPLE") {
+      return primaryChoice === "ACCEPTED" || secondaryChoice === "ACCEPTED";
+    }
+
+    return primaryChoice === "ACCEPTED";
+  }, [guest, primaryChoice, secondaryChoice]);
+
   const hasAcceptedGuest = useMemo(() => {
     const statuses: Array<"ACCEPTED" | "DECLINED"> = [primaryChoice];
     if (guest?.userType === "COUPLE") statuses.push(secondaryChoice);
@@ -88,11 +172,25 @@ export default function GuestRsvpFlow() {
     return statuses.includes("ACCEPTED");
   }, [guest?.userType, primaryChoice, secondaryChoice, bringingPlusOne]);
 
+  const hasActiveRoomOffer = Boolean(
+    guest?.room &&
+      guest.roomId &&
+      (guest.roomOfferStatus === "OFFERED" || guest.roomOfferStatus === "ACCEPTED"),
+  );
+  const needsRoomResponse = Boolean(
+    guest?.room && guest.roomId && guest.roomOfferStatus === "OFFERED",
+  );
+  const willReleaseRoomOnDecline = hasActiveRoomOffer && !qualifiesForRoomOffer;
+
   const isAuthenticated = Boolean(guest);
   const isSubmitted = Boolean(guest?.respondedAt);
   const showSubmittedSummary = isSubmitted && !isEditingSubmitted;
   const shouldShowChildrenSection = isAuthenticated && !showSubmittedSummary && hasAcceptedGuest;
+  const shouldShowRoomSection =
+    isAuthenticated && !showSubmittedSummary && qualifiesForRoomOffer && hasActiveRoomOffer;
   const shouldShowFinalizeSection = isAuthenticated && !showSubmittedSummary;
+  const roomNightsSelected =
+    wantsFridayNight || wantsSaturdayNight || wantsSundayNight;
 
   async function loadCurrentGuest() {
     const response = await fetch("/api/rsvp/me");
@@ -125,6 +223,12 @@ export default function GuestRsvpFlow() {
         dietaryPreferences: child.dietaryPreferences ?? "",
       })),
     );
+
+    const nextRoomDecision = deriveRoomDecision(currentGuest);
+    setRoomDecision(nextRoomDecision);
+    setWantsFridayNight(Boolean(currentGuest.wantsFridayNight));
+    setWantsSaturdayNight(Boolean(currentGuest.wantsSaturdayNight));
+    setWantsSundayNight(Boolean(currentGuest.wantsSundayNight));
   }
 
   useEffect(() => {
@@ -241,6 +345,20 @@ export default function GuestRsvpFlow() {
         return;
       }
 
+      if (shouldShowRoomSection && !roomDecision) {
+        setError("Please choose whether you want the offered room.");
+        return;
+      }
+
+      if (
+        shouldShowRoomSection &&
+        roomDecision === "SELECTED_NIGHTS" &&
+        !roomNightsSelected
+      ) {
+        setError("Please select at least one night for the room.");
+        return;
+      }
+
       const response = await fetch("/api/rsvp/me/finalize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -269,6 +387,15 @@ export default function GuestRsvpFlow() {
                   dietaryPreferences: child.dietaryPreferences.trim() || null,
                 }))
               : [],
+          roomDecision: shouldShowRoomSection ? roomDecision : undefined,
+          nights:
+            shouldShowRoomSection && roomDecision === "SELECTED_NIGHTS"
+              ? {
+                  friday: wantsFridayNight,
+                  saturday: wantsSaturdayNight,
+                  sunday: wantsSundayNight,
+                }
+              : undefined,
         }),
       });
       const data = (await response.json()) as { error?: string; guest?: Guest };
@@ -279,16 +406,7 @@ export default function GuestRsvpFlow() {
       }
 
       if (data.guest) {
-        setGuest(data.guest);
-        setBringingChildren(Boolean(data.guest.bringingChildren));
-        setChildren(
-          data.guest.children.map((child) => ({
-            id: child.id,
-            name: child.name,
-            age: String(child.age),
-            dietaryPreferences: child.dietaryPreferences ?? "",
-          })),
-        );
+        hydrateFromGuest(data.guest);
       }
       setSuccess("RSVP complete. Thank you!");
       setIsEditingSubmitted(false);
@@ -314,6 +432,10 @@ export default function GuestRsvpFlow() {
       setPlusOneName("");
       setBringingChildren(false);
       setChildren([]);
+      setRoomDecision(null);
+      setWantsFridayNight(false);
+      setWantsSaturdayNight(false);
+      setWantsSundayNight(false);
       setIsEditingSubmitted(false);
       setSuccess("Logged out. You can sign in with another invitation.");
     } catch {
@@ -353,6 +475,8 @@ export default function GuestRsvpFlow() {
       ),
     );
   }
+
+  const nightsSummary = guest ? formatNightsSummary(guest) : null;
 
   return (
     <div className="w-full max-w-3xl rounded-xl border border-white/20 bg-white/10 p-6 sm:p-8 text-left text-white">
@@ -476,7 +600,38 @@ export default function GuestRsvpFlow() {
                 <p className="mt-2 text-sm text-white/80">No children attending.</p>
               )}
             </div>
+            {nightsSummary || guest.room ? (
+              <div>
+                <p className="text-sm uppercase tracking-wide text-white/60">Accommodation</p>
+                {guest.room &&
+                (guest.roomOfferStatus === "ACCEPTED" ||
+                  guest.roomOfferStatus === "OFFERED") ? (
+                  <div className="mt-2 space-y-1 text-sm text-white/80">
+                    <p className="font-medium text-white">{guest.room.name}</p>
+                    {nightsSummary ? <p>{nightsSummary}</p> : null}
+                  </div>
+                ) : nightsSummary ? (
+                  <p className="mt-2 text-sm text-white/80">{nightsSummary}</p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
+          {needsRoomResponse ? (
+            <div className="rounded-md border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
+              <p>
+                We&apos;ve reserved a room for you at Logie. Please let us know whether you&apos;d
+                like it.
+              </p>
+              <button
+                type="button"
+                onClick={handleEditRsvp}
+                disabled={isSubmitting}
+                className="mt-3 rounded-md border border-amber-200/50 bg-amber-200/15 px-4 py-2 font-medium text-amber-50 transition hover:bg-amber-200/25 disabled:opacity-50"
+              >
+                Respond to room offer
+              </button>
+            </div>
+          ) : null}
           <button
             type="button"
             onClick={handleEditRsvp}
@@ -598,16 +753,143 @@ export default function GuestRsvpFlow() {
         </div>
       ) : null}
 
+      {shouldShowRoomSection && guest?.room ? (
+        <div className="mt-10 space-y-6 border-t border-white/10 pt-8">
+          <h2 className="text-2xl font-serif italic">Your room at Logie</h2>
+          <p className="text-white/85">
+            We&apos;ve reserved a room for you at the house. Please let us know if you&apos;d like it.{" "}
+            <a
+              href="https://www.logiecountryhouse.co.uk/logie-country-house-floor-plans/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-rose-200 underline underline-offset-2 hover:text-rose-100"
+            >
+              View the Logie floor plans
+            </a>
+            .
+          </p>
+          <div className="rounded-md border border-white/15 bg-[#0f1724]/50 p-4 space-y-1 text-sm">
+            <p className="text-lg font-medium text-white">{guest.room.name}</p>
+            <p className="text-white/80">
+              {guest.room.floor === 0 ? "Ground floor" : `Floor ${guest.room.floor}`}
+            </p>
+            <p className="text-white/80">{guest.room.bedType}</p>
+            <p className="text-white/80">
+              {guest.room.hasEnsuiteBathroom ? "Ensuite bathroom" : "Shared bathroom"}
+            </p>
+            {guest.room.allowsCampBedsForChildren ? (
+              <p className="text-white/80">Camp beds available for children</p>
+            ) : null}
+          </div>
+
+          <div className="space-y-3 text-sm">
+            <label className="flex items-start gap-3">
+              <input
+                type="radio"
+                name="roomDecision"
+                className="mt-1"
+                checked={roomDecision === "FULL_WEEKEND"}
+                onChange={() => setRoomDecision("FULL_WEEKEND")}
+              />
+              <span>I want the room for the whole weekend (Friday to Monday)</span>
+            </label>
+            <label className="flex items-start gap-3">
+              <input
+                type="radio"
+                name="roomDecision"
+                className="mt-1"
+                checked={roomDecision === "SELECTED_NIGHTS"}
+                onChange={() => setRoomDecision("SELECTED_NIGHTS")}
+              />
+              <span>I want the room but only for certain nights</span>
+            </label>
+            <label className="flex items-start gap-3">
+              <input
+                type="radio"
+                name="roomDecision"
+                className="mt-1"
+                checked={roomDecision === "DECLINED"}
+                onChange={() => setRoomDecision("DECLINED")}
+              />
+              <span>I don&apos;t want the room</span>
+            </label>
+          </div>
+
+          {roomDecision === "SELECTED_NIGHTS" ? (
+            <div className="space-y-3 rounded-md border border-white/15 p-4 text-sm">
+              <p className="text-white/85">Which nights would you like?</p>
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={wantsFridayNight}
+                  onChange={(event) => setWantsFridayNight(event.target.checked)}
+                />
+                Friday night
+              </label>
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={wantsSaturdayNight}
+                  onChange={(event) => setWantsSaturdayNight(event.target.checked)}
+                />
+                Saturday night
+              </label>
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={wantsSundayNight}
+                  onChange={(event) => setWantsSundayNight(event.target.checked)}
+                />
+                Sunday night
+              </label>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {shouldShowFinalizeSection ? (
         <div className="mt-10 space-y-4 border-t border-white/10 pt-8">
           <h2 className="text-2xl font-serif italic">Finalize your RSVP</h2>
           <p className="text-white/85">
-            Everything looks good. Submit when you are ready.
+            {hasAcceptedGuest
+              ? "Everything looks good: submit when you're ready. If anything changes, you can come back and edit your RSVP until June 30, 2027."
+              : "We're sorry you won't be able to join us. If you change your mind, you can come back and edit your RSVP until June 30, 2027."}
           </p>
+          {willReleaseRoomOnDecline ? (
+            <p className="rounded-md border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
+              Completing this RSVP will release your reserved room so we can offer it to someone
+              else. You won&apos;t be able to reclaim it from this page afterward.
+            </p>
+          ) : null}
+          {shouldShowRoomSection && !roomDecision ? (
+            <p className="rounded-md border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
+              Choose whether you want the offered room above before completing your RSVP.
+            </p>
+          ) : null}
+          {shouldShowRoomSection && roomDecision === "DECLINED" ? (
+            <p className="rounded-md border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
+              Declining this room will release it so we can offer it to someone else.
+              You won&apos;t be able to reclaim it from this page afterward.
+            </p>
+          ) : null}
+          {shouldShowRoomSection &&
+          roomDecision === "SELECTED_NIGHTS" &&
+          !roomNightsSelected ? (
+            <p className="rounded-md border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
+              Select at least one night above so we know when you need the room.
+              You can&apos;t complete your RSVP until a night is chosen.
+            </p>
+          ) : null}
           <button
             type="button"
             onClick={handleFinalize}
-            disabled={isSubmitting}
+            disabled={
+              isSubmitting ||
+              (shouldShowRoomSection && !roomDecision) ||
+              (shouldShowRoomSection &&
+                roomDecision === "SELECTED_NIGHTS" &&
+                !roomNightsSelected)
+            }
             className="rounded-md border border-white/30 bg-white/20 px-4 py-2 font-medium text-white transition hover:bg-white/40 disabled:opacity-50"
           >
             {isSubmitting ? "Submitting..." : "Complete RSVP"}

@@ -14,10 +14,44 @@ type Guest = {
   primaryGuestName: string;
   secondaryGuestName: string | null;
   acceptanceStatus: AcceptanceStatus;
+  roomOfferStatus: "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
   roomName: string | null;
+  wantsFridayNight: boolean | null;
+  wantsSaturdayNight: boolean | null;
+  wantsSundayNight: boolean | null;
   createdAt: string;
   updatedAt: string;
 };
+
+function formatRoomSummary(guest: Guest) {
+  if (!guest.roomName) {
+    if (guest.roomOfferStatus === "REJECTED") {
+      return "Own accommodation (room declined)";
+    }
+    return "Own accommodation";
+  }
+
+  if (guest.roomOfferStatus === "ACCEPTED") {
+    const nights =
+      guest.wantsFridayNight && guest.wantsSaturdayNight && guest.wantsSundayNight
+        ? "whole weekend"
+        : [
+            guest.wantsFridayNight ? "Fri" : null,
+            guest.wantsSaturdayNight ? "Sat" : null,
+            guest.wantsSundayNight ? "Sun" : null,
+          ]
+            .filter(Boolean)
+            .join(", ") || "accepted";
+
+    return `${guest.roomName} (${nights})`;
+  }
+
+  if (guest.roomOfferStatus === "OFFERED") {
+    return `${guest.roomName} (offered)`;
+  }
+
+  return guest.roomName;
+}
 
 const statusOptions: AcceptanceStatus[] = ["PENDING", "ACCEPTED", "DECLINED"];
 const userTypeOptions: RsvpUserType[] = ["SINGLE", "COUPLE", "SINGLE_WITH_PLUS_ONE"];
@@ -211,9 +245,7 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
                     <p className="font-medium text-white">{guest.username}</p>
                     <p className="text-sm text-white/80">{guestDisplayName}</p>
                     <p className="text-xs text-white/60">{guest.acceptanceStatus}</p>
-                    <p className="text-xs text-white/70">
-                      {guest.roomName ?? "Own accommodation"}
-                    </p>
+                    <p className="text-xs text-white/70">{formatRoomSummary(guest)}</p>
                     <p className="text-xs text-white/70">
                       Created {new Date(guest.createdAt).toLocaleString()}
                     </p>
