@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import AdminRoomManager from "@/components/admin/AdminRoomManager";
+import AdminRoomOffers from "@/components/admin/AdminRoomOffers";
 import AdminRsvpManager from "@/components/admin/AdminRsvpManager";
 
 type Room = {
@@ -14,6 +15,35 @@ type Room = {
   allowsCampBedsForChildren: boolean;
   assignmentLimit: number;
   assignedCount: number;
+};
+
+type RoomOfferGuest = {
+  id: string;
+  username: string;
+  userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
+  primaryGuestName: string;
+  secondaryGuestName: string | null;
+  roomOfferStatus: "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
+  wantsFridayNight: boolean | null;
+  wantsSaturdayNight: boolean | null;
+  wantsSundayNight: boolean | null;
+};
+
+type RoomOffer = {
+  id: string;
+  name: string;
+  floor: number;
+  bedType: string;
+  assignmentLimit: number;
+  assignedGuests: RoomOfferGuest[];
+  declinedByGuests: Array<{
+    id: string;
+    username: string;
+    userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
+    primaryGuestName: string;
+    secondaryGuestName: string | null;
+    roomOfferStatus: "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
+  }>;
 };
 
 type Guest = {
@@ -36,22 +66,25 @@ type Guest = {
   updatedAt: string;
 };
 
-type TabId = "rooms" | "guests";
+type TabId = "rooms" | "guests" | "offers";
 
 type AdminDashboardTabsProps = {
   initialRooms: Room[];
+  initialRoomOffers: RoomOffer[];
   initialGuests: Guest[];
 };
 
 export default function AdminDashboardTabs({
   initialRooms,
+  initialRoomOffers,
   initialGuests,
 }: AdminDashboardTabsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = useMemo<TabId>(() => {
     const tab = searchParams.get("tab");
-    return tab === "rooms" ? "rooms" : "guests";
+    if (tab === "rooms" || tab === "offers") return tab;
+    return "guests";
   }, [searchParams]);
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -82,7 +115,7 @@ export default function AdminDashboardTabs({
         </button>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => setActiveTab("guests")}
@@ -105,10 +138,23 @@ export default function AdminDashboardTabs({
         >
           Rooms
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("offers")}
+          className={`rounded-md px-4 py-2 text-sm font-medium ${
+            activeTab === "offers"
+              ? "border border-white/40 bg-white/20 text-white"
+              : "border border-white/30 text-white hover:bg-white/10"
+          }`}
+        >
+          Room offers
+        </button>
       </div>
 
       {activeTab === "rooms" ? (
         <AdminRoomManager initialRooms={initialRooms} />
+      ) : activeTab === "offers" ? (
+        <AdminRoomOffers initialRooms={initialRoomOffers} />
       ) : (
         <AdminRsvpManager initialGuests={initialGuests} />
       )}
