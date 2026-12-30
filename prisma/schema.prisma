@@ -49,8 +49,6 @@ model Room {
 model RsvpGuest {
   id                 String           @id @default(cuid())
   username           String           @unique
-  /// Printed on the invitation; needed to set a password.
-  inviteCode         String
   passwordHash       String?
   passwordSetAt      DateTime?
   userType           RsvpUserType

@@ -47,7 +47,6 @@ export default async function AdminRsvpEditPage({ params }: PageProps) {
             wantsFridayNight: guest.wantsFridayNight,
             wantsSaturdayNight: guest.wantsSaturdayNight,
             wantsSundayNight: guest.wantsSundayNight,
-            inviteCode: guest.inviteCode,
             passwordIsSet: Boolean(guest.passwordHash),
             createdAt: guest.createdAt.toISOString(),
             updatedAt: guest.updatedAt.toISOString(),

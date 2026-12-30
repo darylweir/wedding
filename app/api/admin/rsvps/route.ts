@@ -3,7 +3,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
-import { generateInviteCode } from "@/lib/invite-code";
 import { resolveAdminStatuses } from "@/lib/rsvp-status";
 import { serializeGuest, serializeGuests } from "@/lib/serialize-guest";
 import { newUsernameSchema } from "@/lib/username";
@@ -102,7 +101,6 @@ export async function POST(request: Request) {
           userType: parsedBody.data.userType,
           primaryGuestName: parsedBody.data.primaryGuestName,
           secondaryGuestName,
-          inviteCode: generateInviteCode(),
           roomId: targetRoomId,
           roomOfferStatus: targetRoomId ? RoomOfferStatus.OFFERED : RoomOfferStatus.NONE,
           ...resolveAdminStatuses({

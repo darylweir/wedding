@@ -116,7 +116,6 @@ export default function GuestRsvpFlow() {
   const [authStep, setAuthStep] = useState<"identify" | "auth">("identify");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
   const [passwordIsSet, setPasswordIsSet] = useState<boolean | null>(null);
   const [guest, setGuest] = useState<Guest | null>(null);
   const [isEditingSubmitted, setIsEditingSubmitted] = useState(false);
@@ -303,11 +302,7 @@ export default function GuestRsvpFlow() {
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: username.trim(),
-          password,
-          ...(passwordIsSet ? {} : { inviteCode }),
-        }),
+        body: JSON.stringify({ username: username.trim(), password }),
       });
 
       if (!response.ok) {
@@ -447,7 +442,6 @@ export default function GuestRsvpFlow() {
       setGuest(null);
       setAuthStep("identify");
       setPassword("");
-      setInviteCode("");
       setPasswordIsSet(null);
       setBringingPlusOne(false);
       setPlusOneName("");
@@ -548,23 +542,6 @@ export default function GuestRsvpFlow() {
           <h2 className="text-2xl font-serif italic">
             {passwordIsSet ? "Log in to RSVP" : "Set your RSVP password"}
           </h2>
-          {!passwordIsSet ? (
-            <>
-              <label className="block text-sm text-white/90" htmlFor="invite-code">
-                Invite code from your invitation
-              </label>
-              <input
-                id="invite-code"
-                value={inviteCode}
-                onChange={(event) => setInviteCode(event.target.value)}
-                autoComplete="off"
-                autoCapitalize="characters"
-                maxLength={32}
-                className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
-                required
-              />
-            </>
-          ) : null}
           <label className="block text-sm text-white/90" htmlFor="guest-password">
             Password
           </label>

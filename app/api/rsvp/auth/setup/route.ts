@@ -3,14 +3,12 @@ import { z } from "zod";
 import { ensureRsvpFlowEnabled } from "@/app/api/rsvp/_shared";
 import { db } from "@/lib/db";
 import { hashGuestPassword, setGuestSession } from "@/lib/guest-auth";
-import { normalizeInviteCode } from "@/lib/invite-code";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { usernameLookupSchema } from "@/lib/username";
 
 const setupSchema = z.object({
   username: usernameLookupSchema,
   password: z.string().min(8).max(128),
-  inviteCode: z.string().min(1).max(32).transform(normalizeInviteCode),
 });
 
 export async function POST(request: Request) {
@@ -29,7 +27,7 @@ export async function POST(request: Request) {
 
   const existingGuest = await db.rsvpGuest.findUnique({
     where: { username: parsedBody.data.username },
-    select: { id: true, passwordHash: true, inviteCode: true },
+    select: { id: true, passwordHash: true },
   });
 
   if (!existingGuest) {
@@ -38,13 +36,6 @@ export async function POST(request: Request) {
 
   if (existingGuest.passwordHash) {
     return NextResponse.json({ error: "Password is already set" }, { status: 409 });
-  }
-
-  if (existingGuest.inviteCode !== parsedBody.data.inviteCode) {
-    return NextResponse.json(
-      { error: "That invite code doesn't match. Please check your invitation." },
-      { status: 403 },
-    );
   }
 
   const passwordHash = await hashGuestPassword(parsedBody.data.password);

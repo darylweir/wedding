@@ -21,7 +21,6 @@ type Guest = {
   wantsSaturdayNight: boolean | null;
   wantsSundayNight: boolean | null;
   passwordIsSet: boolean;
-  inviteCode: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -163,7 +162,7 @@ export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) 
     if (!passwordIsSet) return;
 
     const confirmed = window.confirm(
-      "Reset this guest's password? They will be signed out and will need their invite code to choose a new password.",
+      "Reset this guest's password? They will be signed out and must choose a new password the next time they open their RSVP.",
     );
     if (!confirmed) return;
 
@@ -186,7 +185,7 @@ export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) 
 
       setPasswordIsSet(false);
       setPasswordMessage(
-        "Password reset. This guest can now choose a new password using their invite code.",
+        "Password reset. This guest can choose a new password the next time they open their RSVP.",
       );
     } catch {
       setError("Could not reset password.");
@@ -288,13 +287,10 @@ export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) 
         <p className="text-sm text-white/90">
           Password: {passwordIsSet ? "Set" : "Not set"}
         </p>
-        <p className="text-sm text-white/90">
-          Invite code: <span className="font-mono">{guest.inviteCode}</span>
-        </p>
         <p className="text-xs text-white/70">
           {passwordIsSet
-            ? "Resetting signs this guest out. They need their invite code to choose a new password."
-            : "This guest needs their invite code to choose a password."}
+            ? "Resetting signs this guest out. They choose a new password the next time they open their RSVP."
+            : "This guest will choose a password the next time they open their RSVP."}
         </p>
         {passwordMessage ? <p className="text-sm text-emerald-300">{passwordMessage}</p> : null}
         <button

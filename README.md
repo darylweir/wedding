@@ -122,7 +122,6 @@ docker volume rm wedding_postgres_data
 `RsvpGuest`:
 - `id` (cuid primary key)
 - `username` (unique, stored in lowercase)
-- `inviteCode` (random, shown in admin; print it on the invitation. Guests need it with their username to set a password)
 - `userType` (`SINGLE`, `COUPLE`, `SINGLE_WITH_PLUS_ONE`)
 - `primaryGuestName` (required)
 - `secondaryGuestName` (nullable, used for `COUPLE`)
