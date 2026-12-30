@@ -76,6 +76,8 @@ export default function GalleryPage() {
             src="/images/gallery/banner.jpg"
             alt="Wedding gallery banner"
             fill
+            // The banner is cropped to at least 75vh tall, so on phones it is wider than the screen.
+            sizes="max(100vw, 113vh, 975px)"
             className="object-cover object-top"
             priority
           />
@@ -125,6 +127,11 @@ export default function GalleryPage() {
                     src={image.src}
                     alt={image.alt}
                     fill
+                    sizes={
+                      image.orientation === "portrait"
+                        ? "(min-width: 1280px) 395px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                        : "(min-width: 1280px) 1216px, 100vw"
+                    }
                     className="object-cover hover:scale-105 transition-transform duration-300"
                   />
                 </div>

@@ -3,20 +3,12 @@
 import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-
-type Room = {
-  id: string;
-  name: string;
-  floor: number;
-  hasEnsuiteBathroom: boolean;
-  bedType: string;
-  allowsCampBedsForChildren: boolean;
-  assignmentLimit: number;
-  assignedCount: number;
-};
+import { Button, Field, Input } from "@/components/ui/form";
+import { readError } from "@/lib/read-error";
+import type { AdminRoom } from "@/lib/rsvp-types";
 
 type AdminRoomManagerProps = {
-  initialRooms: Room[];
+  initialRooms: AdminRoom[];
 };
 
 export default function AdminRoomManager({ initialRooms }: AdminRoomManagerProps) {
@@ -56,10 +48,7 @@ export default function AdminRoomManager({ initialRooms }: AdminRoomManagerProps
       });
 
       if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as
-          | { error?: string }
-          | null;
-        setError(payload?.error ?? "Could not create room.");
+        setError(await readError(response, "Could not create room."));
         return;
       }
 
@@ -90,10 +79,7 @@ export default function AdminRoomManager({ initialRooms }: AdminRoomManagerProps
       });
 
       if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as
-          | { error?: string }
-          | null;
-        setError(payload?.error ?? "Could not delete room.");
+        setError(await readError(response, "Could not delete room."));
         return;
       }
 
@@ -109,47 +95,39 @@ export default function AdminRoomManager({ initialRooms }: AdminRoomManagerProps
     <section className="space-y-4 rounded-xl border border-white/20 bg-white/10 p-6">
       <h2 className="text-xl font-semibold text-white">Rooms</h2>
       <form onSubmit={handleCreate} className="grid gap-4 sm:grid-cols-2">
-        <label className="space-y-2">
-          <span className="block text-sm text-white/90">Room name</span>
-          <input
+        <Field label="Room name">
+          <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none focus:ring-2 focus:ring-rose-300"
             required
           />
-        </label>
-        <label className="space-y-2">
-          <span className="block text-sm text-white/90">Floor</span>
-          <input
+        </Field>
+        <Field label="Floor">
+          <Input
             type="number"
             value={floor}
             onChange={(event) => setFloor(event.target.value)}
-            className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none focus:ring-2 focus:ring-rose-300"
             min={0}
             required
           />
-        </label>
-        <label className="space-y-2">
-          <span className="block text-sm text-white/90">Assignment limit</span>
-          <input
+        </Field>
+        <Field label="Assignment limit">
+          <Input
             type="number"
             value={assignmentLimit}
             onChange={(event) => setAssignmentLimit(event.target.value)}
-            className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none focus:ring-2 focus:ring-rose-300"
             min={1}
             required
           />
-        </label>
-        <label className="space-y-2">
-          <span className="block text-sm text-white/90">Bed type</span>
-          <input
+        </Field>
+        <Field label="Bed type">
+          <Input
             value={bedType}
             onChange={(event) => setBedType(event.target.value)}
-            className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none focus:ring-2 focus:ring-rose-300"
             placeholder="King, twin, bunk..."
             required
           />
-        </label>
+        </Field>
         <label className="flex items-center gap-2 pt-8 text-sm text-white/90">
           <input
             type="checkbox"
@@ -167,13 +145,14 @@ export default function AdminRoomManager({ initialRooms }: AdminRoomManagerProps
           Allows camp beds for children
         </label>
         {error ? <p className="text-sm text-rose-300 sm:col-span-2">{error}</p> : null}
-        <button
+        <Button
           type="submit"
-          className="rounded-md border border-white/40 bg-white/20 px-4 py-2 font-medium text-white transition hover:bg-white/30 disabled:opacity-50 sm:col-span-2 sm:w-fit"
+          variant="primary"
+          className="sm:col-span-2 sm:w-fit"
           disabled={isCreating}
         >
           {isCreating ? "Creating..." : "Add room"}
-        </button>
+        </Button>
       </form>
 
       <div className="space-y-3">
@@ -195,14 +174,13 @@ export default function AdminRoomManager({ initialRooms }: AdminRoomManagerProps
                 </p>
               </Link>
               <div className="flex gap-2">
-                <button
-                  type="button"
+                <Button
                   onClick={() => handleDelete(room.id)}
                   disabled={savingById[room.id]}
-                  className="rounded-md border border-rose-300/60 px-3 py-2 text-sm text-rose-200 hover:bg-rose-400/20 disabled:opacity-50"
+                  variant="danger"
                 >
                   Delete
-                </button>
+                </Button>
               </div>
             </div>
           ))

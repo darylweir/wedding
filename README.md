@@ -117,6 +117,19 @@ docker rm -f wedding-postgres
 docker volume rm wedding_postgres_data
 ```
 
+## Code Layout
+
+- `lib/`: the RSVP rules, with no database or UI code where possible. Tests are in `tests/`.
+  - `rsvp-submission.ts`: checks a guest's answers and works out what to save
+  - `admin-rsvp.ts`: the same for admin edits
+  - `room-offer.ts`: offering, accepting and releasing rooms
+  - `rsvp-form.ts`: the guest form's state and checks
+  - `rsvp-summary.ts`: admin headcounts
+  - `rsvp-types.ts`: shared types, based on the Prisma schema
+- `app/api/`: routes that check access, call the rules and save the result
+- `components/rsvp/`: guest login, form and summary
+- `components/ui/`: shared inputs and buttons
+
 ## Database Model
 
 `RsvpGuest`:
@@ -184,6 +197,7 @@ npx prisma migrate deploy && npm run build
 ## Useful Commands
 
 ```bash
+npm test
 npm run lint
 npm run build
 npm run db:migrate:dev

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { ensureAdmin } from "@/app/api/admin/_shared";
 import { db } from "@/lib/db";
 
 const createRoomSchema = z.object({
@@ -12,34 +12,8 @@ const createRoomSchema = z.object({
   assignmentLimit: z.coerce.number().int().min(1).max(20).default(1),
 });
 
-async function ensureAuthenticated() {
-  const authenticated = await isAdminAuthenticated();
-
-  if (!authenticated) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  return null;
-}
-
-export async function GET() {
-  const unauthorizedResponse = await ensureAuthenticated();
-  if (unauthorizedResponse) return unauthorizedResponse;
-
-  const rooms = await db.room.findMany({
-    orderBy: [{ floor: "asc" }, { name: "asc" }],
-    include: {
-      _count: {
-        select: { assignedGuests: true },
-      },
-    },
-  });
-
-  return NextResponse.json({ rooms });
-}
-
 export async function POST(request: Request) {
-  const unauthorizedResponse = await ensureAuthenticated();
+  const unauthorizedResponse = await ensureAdmin();
   if (unauthorizedResponse) return unauthorizedResponse;
 
   const json = await request.json().catch(() => null);

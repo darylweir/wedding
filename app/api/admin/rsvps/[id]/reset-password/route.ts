@@ -1,17 +1,10 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { ensureAdmin, type IdParams } from "@/app/api/admin/_shared";
 import { db } from "@/lib/db";
 
-type Params = {
-  params: Promise<{ id: string }>;
-};
-
-export async function POST(_request: Request, { params }: Params) {
-  const authenticated = await isAdminAuthenticated();
-
-  if (!authenticated) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export async function POST(_request: Request, { params }: IdParams) {
+  const unauthorizedResponse = await ensureAdmin();
+  if (unauthorizedResponse) return unauthorizedResponse;
 
   const { id } = await params;
 

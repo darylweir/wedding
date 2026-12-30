@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { ensureAdmin, type IdParams } from "@/app/api/admin/_shared";
 import { db } from "@/lib/db";
 
 const updateRoomSchema = z.object({
@@ -12,22 +12,8 @@ const updateRoomSchema = z.object({
   assignmentLimit: z.coerce.number().int().min(1).max(20),
 });
 
-async function ensureAuthenticated() {
-  const authenticated = await isAdminAuthenticated();
-
-  if (!authenticated) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  return null;
-}
-
-type Params = {
-  params: Promise<{ id: string }>;
-};
-
-export async function PATCH(request: Request, { params }: Params) {
-  const unauthorizedResponse = await ensureAuthenticated();
+export async function PATCH(request: Request, { params }: IdParams) {
+  const unauthorizedResponse = await ensureAdmin();
   if (unauthorizedResponse) return unauthorizedResponse;
 
   const { id } = await params;
@@ -63,8 +49,8 @@ export async function PATCH(request: Request, { params }: Params) {
   return NextResponse.json({ room });
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
-  const unauthorizedResponse = await ensureAuthenticated();
+export async function DELETE(_request: Request, { params }: IdParams) {
+  const unauthorizedResponse = await ensureAdmin();
   if (unauthorizedResponse) return unauthorizedResponse;
 
   const { id } = await params;

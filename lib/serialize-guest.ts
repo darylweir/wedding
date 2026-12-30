@@ -7,7 +7,3 @@ export function serializeGuest<T extends object>(guest: T): Omit<T, "passwordHas
   const { passwordHash: _passwordHash, passwordSetAt: _passwordSetAt, ...safeGuest } = record;
   return safeGuest;
 }
-
-export function serializeGuests<T extends object>(guests: T[]) {
-  return guests.map((guest) => serializeGuest(guest));
-}

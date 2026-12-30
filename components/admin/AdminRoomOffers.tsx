@@ -2,49 +2,19 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-
-type RoomOfferStatus = "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
-
-type OfferGuest = {
-  id: string;
-  username: string;
-  userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
-  primaryGuestName: string;
-  secondaryGuestName: string | null;
-  roomOfferStatus: RoomOfferStatus;
-  wantsFridayNight: boolean | null;
-  wantsSaturdayNight: boolean | null;
-  wantsSundayNight: boolean | null;
-};
-
-type DeclinedGuest = {
-  id: string;
-  username: string;
-  userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
-  primaryGuestName: string;
-  secondaryGuestName: string | null;
-  roomOfferStatus: RoomOfferStatus;
-};
-
-type RoomOffer = {
-  id: string;
-  name: string;
-  floor: number;
-  bedType: string;
-  assignmentLimit: number;
-  assignedGuests: OfferGuest[];
-  declinedByGuests: DeclinedGuest[];
-};
+import { guestDisplayName } from "@/lib/guest-name";
+import { formatNights } from "@/lib/room-nights";
+import type { AdminRoomOffer, AssignedRoomGuest } from "@/lib/rsvp-types";
 
 type OfferGroup = "accepted" | "pending" | "declined" | "unassigned";
 type ViewMode = "cards" | "table";
 
 type AdminRoomOffersProps = {
-  initialRooms: RoomOffer[];
+  initialRooms: AdminRoomOffer[];
 };
 
 type TableRow = {
-  room: RoomOffer;
+  room: AdminRoomOffer;
   group: OfferGroup;
   guests: Array<{
     id: string;
@@ -54,38 +24,7 @@ type TableRow = {
   }>;
 };
 
-function guestDisplayName(guest: {
-  userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
-  primaryGuestName: string;
-  secondaryGuestName: string | null;
-}) {
-  if (guest.userType === "COUPLE" && guest.secondaryGuestName) {
-    return `${guest.primaryGuestName} + ${guest.secondaryGuestName}`;
-  }
-  return guest.primaryGuestName;
-}
-
-function formatAcceptedNights(guest: OfferGuest) {
-  if (
-    guest.wantsFridayNight &&
-    guest.wantsSaturdayNight &&
-    guest.wantsSundayNight
-  ) {
-    return "whole weekend";
-  }
-
-  return (
-    [
-      guest.wantsFridayNight ? "Fri" : null,
-      guest.wantsSaturdayNight ? "Sat" : null,
-      guest.wantsSundayNight ? "Sun" : null,
-    ]
-      .filter(Boolean)
-      .join(", ") || "accepted"
-  );
-}
-
-function classifyRoom(room: RoomOffer): OfferGroup {
+function classifyRoom(room: AdminRoomOffer): OfferGroup {
   const hasAccepted = room.assignedGuests.some(
     (guest) => guest.roomOfferStatus === "ACCEPTED",
   );
@@ -104,9 +43,9 @@ function classifyRoom(room: RoomOffer): OfferGroup {
   return "unassigned";
 }
 
-function assignedStatusLabel(guest: OfferGuest) {
+function assignedStatusLabel(guest: AssignedRoomGuest) {
   if (guest.roomOfferStatus === "ACCEPTED") {
-    return `Accepted (${formatAcceptedNights(guest)})`;
+    return `Accepted (${formatNights(guest)})`;
   }
   if (guest.roomOfferStatus === "OFFERED") {
     return "Pending response";
@@ -114,7 +53,7 @@ function assignedStatusLabel(guest: OfferGuest) {
   return guest.roomOfferStatus;
 }
 
-function declinedGuestsForGroup(room: RoomOffer, group: OfferGroup) {
+function declinedGuestsForGroup(room: AdminRoomOffer, group: OfferGroup) {
   if (group === "declined") {
     return room.declinedByGuests.filter(
       (guest) => guest.roomOfferStatus === "REJECTED",
@@ -123,7 +62,7 @@ function declinedGuestsForGroup(room: RoomOffer, group: OfferGroup) {
   return room.declinedByGuests;
 }
 
-function buildTableRows(rooms: RoomOffer[]): TableRow[] {
+function buildTableRows(rooms: AdminRoomOffer[]): TableRow[] {
   return [...rooms]
     .map((room) => {
       const group = classifyRoom(room);
@@ -166,7 +105,7 @@ export default function AdminRoomOffers({ initialRooms }: AdminRoomOffersProps) 
   const [viewMode, setViewMode] = useState<ViewMode>("cards");
 
   const grouped = useMemo(() => {
-    const buckets: Record<OfferGroup, RoomOffer[]> = {
+    const buckets: Record<OfferGroup, AdminRoomOffer[]> = {
       pending: [],
       accepted: [],
       declined: [],

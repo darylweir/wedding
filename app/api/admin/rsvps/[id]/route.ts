@@ -1,232 +1,54 @@
-import { AcceptanceStatus, RoomOfferStatus, RsvpUserType } from "@prisma/client";
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { errorResponse, ruleErrorResponse } from "@/app/api/_shared";
+import { assignRoom, ensureAdmin, type IdParams } from "@/app/api/admin/_shared";
+import { resolveGuestDetails, updateGuestSchema } from "@/lib/admin-rsvp";
 import { db } from "@/lib/db";
-import { resolveAdminStatuses } from "@/lib/rsvp-status";
+import { releaseRoom } from "@/lib/room-offer";
+import { RuleError } from "@/lib/rule-error";
 import { serializeGuest } from "@/lib/serialize-guest";
-import { newUsernameSchema } from "@/lib/username";
 
-const updateRsvpSchema = z
-  .object({
-    username: newUsernameSchema,
-    userType: z.nativeEnum(RsvpUserType),
-    primaryGuestName: z.string().trim().min(1).max(120),
-    secondaryGuestName: z.string().trim().max(120).optional().nullable(),
-    roomId: z.string().trim().min(1).optional().nullable(),
-    markRoomRejected: z.boolean().optional().default(false),
-    acceptanceStatus: z.nativeEnum(AcceptanceStatus),
-  })
-  .superRefine((value, context) => {
-    const secondaryName = value.secondaryGuestName?.trim() ?? "";
-
-    if (value.userType === RsvpUserType.COUPLE && secondaryName.length === 0) {
-      context.addIssue({
-        code: "custom",
-        message: "Second guest name is required for couple RSVP users",
-        path: ["secondaryGuestName"],
-      });
-    }
-
-    if (value.userType === RsvpUserType.SINGLE && secondaryName.length > 0) {
-      context.addIssue({
-        code: "custom",
-        message: "Second guest name is not allowed for single RSVP users",
-        path: ["secondaryGuestName"],
-      });
-    }
-  });
-
-async function ensureAuthenticated() {
-  const authenticated = await isAdminAuthenticated();
-
-  if (!authenticated) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  return null;
-}
-
-type Params = {
-  params: Promise<{ id: string }>;
-};
-
-export async function GET(_request: Request, { params }: Params) {
-  const unauthorizedResponse = await ensureAuthenticated();
-  if (unauthorizedResponse) return unauthorizedResponse;
-
-  const { id } = await params;
-
-  const guest = await db.rsvpGuest.findUnique({
-    where: { id },
-    include: { room: true, lastRejectedRoom: true },
-  });
-
-  if (!guest) {
-    return NextResponse.json({ error: "RSVP user not found" }, { status: 404 });
-  }
-
-  return NextResponse.json({ guest: serializeGuest(guest) });
-}
-
-export async function PATCH(request: Request, { params }: Params) {
-  const unauthorizedResponse = await ensureAuthenticated();
+export async function PATCH(request: Request, { params }: IdParams) {
+  const unauthorizedResponse = await ensureAdmin();
   if (unauthorizedResponse) return unauthorizedResponse;
 
   const { id } = await params;
   const json = await request.json().catch(() => null);
-  const parsedBody = updateRsvpSchema.safeParse(json);
+  const parsedBody = updateGuestSchema.safeParse(json);
+  if (!parsedBody.success) return errorResponse("Invalid request", 400);
 
-  if (!parsedBody.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
-  }
+  const { roomId, markRoomRejected, ...input } = parsedBody.data;
 
   try {
-    const updatedGuest = await db.$transaction(async (tx) => {
-      const existing = await tx.rsvpGuest.findUnique({
-        where: { id },
-      });
-
-      if (!existing) {
-        throw new Error("RSVP_NOT_FOUND");
+    const guest = await db.$transaction(async (tx) => {
+      const existing = await tx.rsvpGuest.findUnique({ where: { id } });
+      if (!existing) throw new RuleError("RSVP user not found", 404);
+      if (markRoomRejected && !existing.roomId) {
+        throw new RuleError("No assigned room to reject", 409);
       }
 
-      const { username, userType, primaryGuestName, acceptanceStatus } = parsedBody.data;
-      // An omitted name means "leave it alone"; only an explicit null or "" clears it.
-      const requestedSecondaryName =
-        parsedBody.data.secondaryGuestName === undefined
-          ? existing.secondaryGuestName
-          : parsedBody.data.secondaryGuestName;
-      const secondaryGuestName =
-        userType === RsvpUserType.SINGLE ? null : requestedSecondaryName?.trim() || null;
-      const guestDetails = {
-        username,
-        userType,
-        primaryGuestName,
-        secondaryGuestName,
-        ...resolveAdminStatuses({ userType, secondaryGuestName, acceptanceStatus, existing }),
-      };
-
-      if (parsedBody.data.markRoomRejected) {
-        if (!existing.roomId) {
-          throw new Error("NO_ROOM_TO_REJECT");
-        }
-
-        return tx.rsvpGuest.update({
-          where: { id },
-          data: {
-            ...guestDetails,
-            lastRejectedRoomId: existing.roomId,
-            roomId: null,
-            roomOfferStatus: RoomOfferStatus.REJECTED,
-            wantsFridayNight: null,
-            wantsSaturdayNight: null,
-            wantsSundayNight: null,
-          },
-        });
-      }
-
-      const requestedRoomId = parsedBody.data.roomId?.trim() || null;
-      const roomChanged = requestedRoomId !== existing.roomId;
-
-      if (requestedRoomId && roomChanged) {
-        const room = await tx.room.findUnique({
-          where: { id: requestedRoomId },
-          include: {
-            _count: { select: { assignedGuests: true } },
-          },
-        });
-
-        if (!room) {
-          throw new Error("ROOM_NOT_FOUND");
-        }
-
-        const activeAssignments = await tx.rsvpGuest.count({
-          where: {
-            roomId: requestedRoomId,
-            id: { not: id },
-          },
-        });
-
-        if (activeAssignments >= room.assignmentLimit) {
-          throw new Error("ROOM_FULL");
-        }
-      }
-
-      let nextRoomOfferStatus: RoomOfferStatus;
-      let shouldClearNights = false;
-
-      if (!requestedRoomId) {
-        nextRoomOfferStatus =
-          existing.roomOfferStatus === RoomOfferStatus.REJECTED
-            ? RoomOfferStatus.REJECTED
-            : RoomOfferStatus.NONE;
-        shouldClearNights = Boolean(existing.roomId) || existing.wantsFridayNight !== null;
-      } else if (roomChanged) {
-        // New or re-assigned room offer — guest must respond again.
-        nextRoomOfferStatus = RoomOfferStatus.OFFERED;
-        shouldClearNights = true;
-      } else {
-        nextRoomOfferStatus =
-          existing.roomOfferStatus === RoomOfferStatus.ACCEPTED
-            ? RoomOfferStatus.ACCEPTED
-            : RoomOfferStatus.OFFERED;
-      }
+      const roomChange = markRoomRejected
+        ? releaseRoom(existing.roomId)
+        : await assignRoom(tx, roomId ?? null, existing);
 
       return tx.rsvpGuest.update({
         where: { id },
-        data: {
-          ...guestDetails,
-          roomId: requestedRoomId,
-          roomOfferStatus: nextRoomOfferStatus,
-          ...(shouldClearNights
-            ? {
-                wantsFridayNight: null,
-                wantsSaturdayNight: null,
-                wantsSundayNight: null,
-              }
-            : {}),
-        },
+        data: { ...resolveGuestDetails(input, existing), ...roomChange },
       });
     });
 
-    return NextResponse.json({ guest: serializeGuest(updatedGuest) });
+    return NextResponse.json({ guest: serializeGuest(guest) });
   } catch (error) {
-    if (error instanceof Error && error.message === "RSVP_NOT_FOUND") {
-      return NextResponse.json({ error: "RSVP user not found" }, { status: 404 });
-    }
-
-    if (error instanceof Error && error.message === "NO_ROOM_TO_REJECT") {
-      return NextResponse.json({ error: "No assigned room to reject" }, { status: 409 });
-    }
-
-    if (error instanceof Error && error.message === "ROOM_NOT_FOUND") {
-      return NextResponse.json({ error: "Assigned room not found" }, { status: 404 });
-    }
-
-    if (error instanceof Error && error.message === "ROOM_FULL") {
-      return NextResponse.json({ error: "Room is already at assignment capacity" }, { status: 409 });
-    }
-
-    return NextResponse.json({ error: "Could not update RSVP user" }, { status: 409 });
+    return ruleErrorResponse(error) ?? errorResponse("Could not update RSVP user", 409);
   }
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
-  const unauthorizedResponse = await ensureAuthenticated();
+export async function DELETE(_request: Request, { params }: IdParams) {
+  const unauthorizedResponse = await ensureAdmin();
   if (unauthorizedResponse) return unauthorizedResponse;
 
   const { id } = await params;
-
-  const deletedGuest = await db.rsvpGuest
-    .delete({
-      where: { id },
-    })
-    .catch(() => null);
-
-  if (!deletedGuest) {
-    return NextResponse.json({ error: "RSVP user not found" }, { status: 404 });
-  }
+  const deletedGuest = await db.rsvpGuest.delete({ where: { id } }).catch(() => null);
+  if (!deletedGuest) return errorResponse("RSVP user not found", 404);
 
   return NextResponse.json({ ok: true });
 }

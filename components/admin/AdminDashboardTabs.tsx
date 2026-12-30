@@ -5,73 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import AdminRoomManager from "@/components/admin/AdminRoomManager";
 import AdminRoomOffers from "@/components/admin/AdminRoomOffers";
 import AdminRsvpManager from "@/components/admin/AdminRsvpManager";
-
-type Room = {
-  id: string;
-  name: string;
-  floor: number;
-  hasEnsuiteBathroom: boolean;
-  bedType: string;
-  allowsCampBedsForChildren: boolean;
-  assignmentLimit: number;
-  assignedCount: number;
-};
-
-type RoomOfferGuest = {
-  id: string;
-  username: string;
-  userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
-  primaryGuestName: string;
-  secondaryGuestName: string | null;
-  roomOfferStatus: "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
-  wantsFridayNight: boolean | null;
-  wantsSaturdayNight: boolean | null;
-  wantsSundayNight: boolean | null;
-};
-
-type RoomOffer = {
-  id: string;
-  name: string;
-  floor: number;
-  bedType: string;
-  assignmentLimit: number;
-  assignedGuests: RoomOfferGuest[];
-  declinedByGuests: Array<{
-    id: string;
-    username: string;
-    userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
-    primaryGuestName: string;
-    secondaryGuestName: string | null;
-    roomOfferStatus: "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
-  }>;
-};
-
-type Guest = {
-  id: string;
-  username: string;
-  userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
-  primaryGuestName: string;
-  secondaryGuestName: string | null;
-  acceptanceStatus: "PENDING" | "ACCEPTED" | "DECLINED";
-  primaryAcceptanceStatus: "PENDING" | "ACCEPTED" | "DECLINED";
-  secondaryAcceptanceStatus: "PENDING" | "ACCEPTED" | "DECLINED" | null;
-  respondedAt: string | null;
-  childCount: number;
-  roomOfferStatus: "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
-  roomName: string | null;
-  wantsFridayNight: boolean | null;
-  wantsSaturdayNight: boolean | null;
-  wantsSundayNight: boolean | null;
-  createdAt: string;
-  updatedAt: string;
-};
+import { Button } from "@/components/ui/form";
+import type { AdminGuest, AdminRoom, AdminRoomOffer } from "@/lib/rsvp-types";
 
 type TabId = "rooms" | "guests" | "offers";
 
 type AdminDashboardTabsProps = {
-  initialRooms: Room[];
-  initialRoomOffers: RoomOffer[];
-  initialGuests: Guest[];
+  initialRooms: AdminRoom[];
+  initialRoomOffers: AdminRoomOffer[];
+  initialGuests: AdminGuest[];
 };
 
 export default function AdminDashboardTabs({
@@ -105,14 +47,14 @@ export default function AdminDashboardTabs({
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-serif italic text-white">Admin</h1>
-        <button
-          type="button"
+        <Button
           onClick={handleLogout}
-          className="rounded-md border border-white/30 px-3 py-2 text-sm text-white hover:bg-white/10 disabled:opacity-50"
+          variant="outline"
+          className="px-3 py-2 text-sm text-white"
           disabled={isLoggingOut}
         >
           {isLoggingOut ? "Logging out..." : "Log out"}
-        </button>
+        </Button>
       </div>
 
       <div className="flex flex-wrap gap-2">

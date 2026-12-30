@@ -140,6 +140,7 @@ export default function Home() {
                   src="/images/couple-portrait.jpg"
                   alt="Daryl and Genesis"
                   fill
+                  sizes="(min-width: 1152px) 552px, (min-width: 768px) 50vw, 100vw"
                   className="object-cover"
                 />
               </div>
@@ -198,6 +199,7 @@ export default function Home() {
                   src="/images/raven-tower-cover.jpg"
                   alt="The Raven Tower by Ann Leckie"
                   fill
+                  sizes="320px"
                   className="object-cover"
                 />
               </div>
@@ -281,6 +283,7 @@ export default function Home() {
                   src="/images/proposal.jpg"
                   alt="The proposal"
                   fill
+                  sizes="(min-width: 1152px) 552px, (min-width: 768px) 50vw, 100vw"
                   className="object-cover"
                 />
               </div>
@@ -300,6 +303,7 @@ export default function Home() {
                   src="/images/baby-on-the-way.jpg"
                   alt="Gen and Daryl in the hallway of their house, holding a positive pregnancy test"
                   fill
+                  sizes="(min-width: 1152px) 552px, (min-width: 768px) 50vw, 100vw"
                   className="object-cover"
                 />
               </div>

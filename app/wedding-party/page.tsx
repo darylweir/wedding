@@ -33,6 +33,7 @@ function PartyMemberCard({ member }: { member: Member }) {
             src={member.image}
             alt={member.name}
             fill
+            sizes="(min-width: 1280px) 384px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
             className="object-cover object-left transition-all duration-300 group-hover:grayscale group-hover:brightness-75"
             onError={() => {
               console.error(`Error loading image for ${member.name}:`, member.image);

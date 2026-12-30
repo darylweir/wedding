@@ -4,31 +4,26 @@ import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import AdminGuestSummary from "@/components/admin/AdminGuestSummary";
+import { Button, Field, Input, Select } from "@/components/ui/form";
+import { guestDisplayName } from "@/lib/guest-name";
+import { readError } from "@/lib/read-error";
+import { formatNights } from "@/lib/room-nights";
+import {
+  ACCEPTANCE_STATUSES,
+  type AcceptanceStatus,
+  type AdminGuest,
+  RSVP_USER_TYPES,
+  type RsvpUserType,
+} from "@/lib/rsvp-types";
 
-type AcceptanceStatus = "PENDING" | "ACCEPTED" | "DECLINED";
-type RsvpUserType = "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
+// A fixed locale and time zone, so the server and browser render the same text.
+const createdAtFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Europe/Helsinki",
+});
 
-type Guest = {
-  id: string;
-  username: string;
-  userType: RsvpUserType;
-  primaryGuestName: string;
-  secondaryGuestName: string | null;
-  acceptanceStatus: AcceptanceStatus;
-  primaryAcceptanceStatus: AcceptanceStatus;
-  secondaryAcceptanceStatus: AcceptanceStatus | null;
-  respondedAt: string | null;
-  childCount: number;
-  roomOfferStatus: "NONE" | "OFFERED" | "ACCEPTED" | "REJECTED";
-  roomName: string | null;
-  wantsFridayNight: boolean | null;
-  wantsSaturdayNight: boolean | null;
-  wantsSundayNight: boolean | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
-function formatRoomSummary(guest: Guest) {
+function formatRoomSummary(guest: AdminGuest) {
   if (!guest.roomName) {
     if (guest.roomOfferStatus === "REJECTED") {
       return "Own accommodation (room declined)";
@@ -37,18 +32,7 @@ function formatRoomSummary(guest: Guest) {
   }
 
   if (guest.roomOfferStatus === "ACCEPTED") {
-    const nights =
-      guest.wantsFridayNight && guest.wantsSaturdayNight && guest.wantsSundayNight
-        ? "whole weekend"
-        : [
-            guest.wantsFridayNight ? "Fri" : null,
-            guest.wantsSaturdayNight ? "Sat" : null,
-            guest.wantsSundayNight ? "Sun" : null,
-          ]
-            .filter(Boolean)
-            .join(", ") || "accepted";
-
-    return `${guest.roomName} (${nights})`;
+    return `${guest.roomName} (${formatNights(guest)})`;
   }
 
   if (guest.roomOfferStatus === "OFFERED") {
@@ -58,11 +42,8 @@ function formatRoomSummary(guest: Guest) {
   return guest.roomName;
 }
 
-const statusOptions: AcceptanceStatus[] = ["PENDING", "ACCEPTED", "DECLINED"];
-const userTypeOptions: RsvpUserType[] = ["SINGLE", "COUPLE", "SINGLE_WITH_PLUS_ONE"];
-
 type AdminRsvpManagerProps = {
-  initialGuests: Guest[];
+  initialGuests: AdminGuest[];
 };
 
 export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProps) {
@@ -104,10 +85,7 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
       });
 
       if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as
-          | { error?: string }
-          | null;
-        setError(payload?.error ?? "Could not create RSVP user.");
+        setError(await readError(response, "Could not create RSVP user."));
         return;
       }
 
@@ -150,17 +128,7 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
 
   return (
     <div className="space-y-8">
-      <AdminGuestSummary
-        guests={guests.map((guest) => ({
-          userType: guest.userType,
-          acceptanceStatus: guest.acceptanceStatus,
-          primaryAcceptanceStatus: guest.primaryAcceptanceStatus,
-          secondaryAcceptanceStatus: guest.secondaryAcceptanceStatus,
-          secondaryGuestName: guest.secondaryGuestName,
-          respondedAt: guest.respondedAt,
-          childCount: guest.childCount,
-        }))}
-      />
+      <AdminGuestSummary guests={guests} />
 
       <form
         onSubmit={handleCreate}
@@ -168,77 +136,53 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
       >
         <h2 className="text-xl font-semibold text-white">Create RSVP user</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-2">
-            <span className="block text-sm text-white/90">Username</span>
-            <input
+          <Field label="Username">
+            <Input
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               placeholder="john-smith"
-              className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
               required
             />
-          </label>
-          <label className="space-y-2">
-            <span className="block text-sm text-white/90">Guest type</span>
-            <select
+          </Field>
+          <Field label="Guest type">
+            <Select
               value={userType}
               onChange={(event) => setUserType(event.target.value as RsvpUserType)}
-              className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
-            >
-              {userTypeOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-2">
-            <span className="block text-sm text-white/90">Primary guest name</span>
-            <input
+              options={RSVP_USER_TYPES}
+            />
+          </Field>
+          <Field label="Primary guest name">
+            <Input
               value={primaryGuestName}
               onChange={(event) => setPrimaryGuestName(event.target.value)}
               placeholder="Jane Doe"
-              className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
               required
             />
-          </label>
+          </Field>
           {userType === "COUPLE" ? (
-            <label className="space-y-2">
-              <span className="block text-sm text-white/90">Second guest name</span>
-              <input
+            <Field label="Second guest name">
+              <Input
                 value={secondaryGuestName}
                 onChange={(event) => setSecondaryGuestName(event.target.value)}
                 placeholder="John Doe"
-                className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
                 required
               />
-            </label>
+            </Field>
           ) : null}
-          <label className="space-y-2">
-            <span className="block text-sm text-white/90">Acceptance status</span>
-            <select
+          <Field label="Acceptance status">
+            <Select
               value={acceptanceStatus}
               onChange={(event) =>
                 setAcceptanceStatus(event.target.value as AcceptanceStatus)
               }
-              className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
-            >
-              {statusOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={ACCEPTANCE_STATUSES}
+            />
+          </Field>
         </div>
         {error ? <p className="text-sm text-rose-300">{error}</p> : null}
-        <button
-          type="submit"
-          className="rounded-md border border-white/40 bg-white/20 px-4 py-2 font-medium text-white transition hover:bg-white/30 disabled:opacity-50"
-          disabled={isCreating}
-        >
+        <Button type="submit" variant="primary" disabled={isCreating}>
           {isCreating ? "Creating..." : "Create RSVP user"}
-        </button>
+        </Button>
       </form>
 
       <section className="rounded-xl border border-white/20 bg-white/10 p-6">
@@ -247,39 +191,31 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
           <p className="text-white/80">No RSVP users yet.</p>
         ) : (
           <div className="space-y-3">
-            {guests.map((guest) => {
-              const guestDisplayName =
-                guest.userType === "COUPLE" && guest.secondaryGuestName
-                  ? `${guest.primaryGuestName} + ${guest.secondaryGuestName}`
-                  : guest.primaryGuestName;
-
-              return (
-                <div
-                  key={guest.id}
-                  className="flex flex-col gap-3 rounded-md border border-white/10 bg-[#0f1724] p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <Link href={`/admin/rsvps/${guest.id}`} className="flex-1 rounded-sm">
-                    <p className="font-medium text-white">{guest.username}</p>
-                    <p className="text-sm text-white/80">{guestDisplayName}</p>
-                    <p className="text-xs text-white/60">{guest.acceptanceStatus}</p>
-                    <p className="text-xs text-white/70">{formatRoomSummary(guest)}</p>
-                    <p className="text-xs text-white/70">
-                      Created {new Date(guest.createdAt).toLocaleString()}
-                    </p>
-                  </Link>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(guest.id)}
-                      disabled={deleteLoadingById[guest.id]}
-                      className="rounded-md border border-rose-300/60 px-3 py-2 text-sm text-rose-200 hover:bg-rose-400/20 disabled:opacity-50"
-                    >
-                      {deleteLoadingById[guest.id] ? "Deleting..." : "Delete"}
-                    </button>
-                  </div>
+            {guests.map((guest) => (
+              <div
+                key={guest.id}
+                className="flex flex-col gap-3 rounded-md border border-white/10 bg-[#0f1724] p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <Link href={`/admin/rsvps/${guest.id}`} className="flex-1 rounded-sm">
+                  <p className="font-medium text-white">{guest.username}</p>
+                  <p className="text-sm text-white/80">{guestDisplayName(guest)}</p>
+                  <p className="text-xs text-white/60">{guest.acceptanceStatus}</p>
+                  <p className="text-xs text-white/70">{formatRoomSummary(guest)}</p>
+                  <p className="text-xs text-white/70">
+                    Created {createdAtFormat.format(new Date(guest.createdAt))}
+                  </p>
+                </Link>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => handleDelete(guest.id)}
+                    disabled={deleteLoadingById[guest.id]}
+                    variant="danger"
+                  >
+                    {deleteLoadingById[guest.id] ? "Deleting..." : "Delete"}
+                  </Button>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         )}
       </section>

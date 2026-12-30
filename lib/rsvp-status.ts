@@ -1,4 +1,4 @@
-import type { AcceptanceStatus, RsvpUserType } from "@prisma/client";
+import type { AcceptanceStatus, RsvpUserType } from "@/lib/rsvp-types";
 
 /** A household is attending if anyone in it is. */
 export function deriveAggregateStatus(statuses: AcceptanceStatus[]): AcceptanceStatus {
@@ -7,16 +7,18 @@ export function deriveAggregateStatus(statuses: AcceptanceStatus[]): AcceptanceS
   return "PENDING";
 }
 
+export type StoredAnswers = {
+  primaryAcceptanceStatus: AcceptanceStatus;
+  secondaryAcceptanceStatus: AcceptanceStatus | null;
+  respondedAt: Date | null;
+};
+
 type AdminStatusInput = {
   userType: RsvpUserType;
   secondaryGuestName: string | null;
   /** The household status chosen by the admin. */
   acceptanceStatus: AcceptanceStatus;
-  existing?: {
-    primaryAcceptanceStatus: AcceptanceStatus;
-    secondaryAcceptanceStatus: AcceptanceStatus | null;
-    respondedAt: Date | null;
-  };
+  existing?: StoredAnswers;
 };
 
 /**

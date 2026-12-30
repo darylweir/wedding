@@ -3,27 +3,13 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-
-type Room = {
-  id: string;
-  name: string;
-  floor: number;
-  hasEnsuiteBathroom: boolean;
-  bedType: string;
-  allowsCampBedsForChildren: boolean;
-  assignmentLimit: number;
-  assignedCount: number;
-  assignedGuests: Array<{
-    id: string;
-    username: string;
-    userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
-    primaryGuestName: string;
-    secondaryGuestName: string | null;
-  }>;
-};
+import { Button, Field, Input } from "@/components/ui/form";
+import { guestDisplayName } from "@/lib/guest-name";
+import { readError } from "@/lib/read-error";
+import type { AdminRoom, GuestLink } from "@/lib/rsvp-types";
 
 type AdminRoomEditorProps = {
-  room: Room;
+  room: AdminRoom & { assignedGuests: GuestLink[] };
 };
 
 export default function AdminRoomEditor({ room }: AdminRoomEditorProps) {
@@ -59,10 +45,7 @@ export default function AdminRoomEditor({ room }: AdminRoomEditorProps) {
       });
 
       if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as
-          | { error?: string }
-          | null;
-        setError(payload?.error ?? "Could not update room.");
+        setError(await readError(response, "Could not update room."));
         return;
       }
 
@@ -90,67 +73,52 @@ export default function AdminRoomEditor({ room }: AdminRoomEditorProps) {
           <p className="text-xs text-white/70">No RSVPs currently assigned.</p>
         ) : (
           <div className="space-y-2">
-            {room.assignedGuests.map((guest) => {
-              const displayName =
-                guest.userType === "COUPLE" && guest.secondaryGuestName
-                  ? `${guest.primaryGuestName} + ${guest.secondaryGuestName}`
-                  : guest.primaryGuestName;
-
-              return (
-                <Link
-                  key={guest.id}
-                  href={`/admin/rsvps/${guest.id}`}
-                  className="block rounded-md border border-white/10 p-2 hover:bg-white/5"
-                >
-                  <p className="text-sm text-white">{displayName}</p>
-                  <p className="text-xs text-white/70">@{guest.username}</p>
-                </Link>
-              );
-            })}
+            {room.assignedGuests.map((guest) => (
+              <Link
+                key={guest.id}
+                href={`/admin/rsvps/${guest.id}`}
+                className="block rounded-md border border-white/10 p-2 hover:bg-white/5"
+              >
+                <p className="text-sm text-white">{guestDisplayName(guest)}</p>
+                <p className="text-xs text-white/70">@{guest.username}</p>
+              </Link>
+            ))}
           </div>
         )}
       </section>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="space-y-2">
-          <span className="block text-sm text-white/90">Room name</span>
-          <input
+        <Field label="Room name">
+          <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
             required
           />
-        </label>
-        <label className="space-y-2">
-          <span className="block text-sm text-white/90">Floor</span>
-          <input
+        </Field>
+        <Field label="Floor">
+          <Input
             type="number"
             value={floor}
             onChange={(event) => setFloor(event.target.value)}
-            className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
             min={0}
             required
           />
-        </label>
-        <label className="space-y-2">
-          <span className="block text-sm text-white/90">Assignment limit</span>
-          <input
+        </Field>
+        <Field label="Assignment limit">
+          <Input
             type="number"
             value={assignmentLimit}
             onChange={(event) => setAssignmentLimit(event.target.value)}
-            className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
             min={1}
             required
           />
-        </label>
-        <label className="space-y-2">
-          <span className="block text-sm text-white/90">Bed type</span>
-          <input
+        </Field>
+        <Field label="Bed type">
+          <Input
             value={bedType}
             onChange={(event) => setBedType(event.target.value)}
-            className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
             required
           />
-        </label>
+        </Field>
         <label className="flex items-center gap-2 pt-8 text-sm text-white/90">
           <input
             type="checkbox"
@@ -170,20 +138,16 @@ export default function AdminRoomEditor({ room }: AdminRoomEditorProps) {
       </div>
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
       <div className="flex gap-3">
-        <button
-          type="submit"
-          className="rounded-md border border-white/40 bg-white/20 px-4 py-2 font-medium text-white transition hover:bg-white/30 disabled:opacity-50"
-          disabled={isSaving}
-        >
+        <Button type="submit" variant="primary" disabled={isSaving}>
           {isSaving ? "Saving..." : "Save changes"}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           onClick={() => router.push("/admin?tab=rooms")}
-          className="rounded-md border border-white/30 px-4 py-2 text-white hover:bg-white/10"
+          variant="outline"
+          className="px-4 py-2 text-white"
         >
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );

@@ -1,15 +1,15 @@
-export type AcceptanceStatus = "PENDING" | "ACCEPTED" | "DECLINED";
-export type RsvpUserType = "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
+import type { AcceptanceStatus, AdminGuest } from "@/lib/rsvp-types";
 
-export type GuestForSummary = {
-  userType: RsvpUserType;
-  acceptanceStatus: AcceptanceStatus;
-  primaryAcceptanceStatus: AcceptanceStatus;
-  secondaryAcceptanceStatus: AcceptanceStatus | null;
-  secondaryGuestName: string | null;
-  respondedAt: string | null;
-  childCount: number;
-};
+export type GuestForSummary = Pick<
+  AdminGuest,
+  | "userType"
+  | "acceptanceStatus"
+  | "primaryAcceptanceStatus"
+  | "secondaryAcceptanceStatus"
+  | "secondaryGuestName"
+  | "respondedAt"
+  | "childCount"
+>;
 
 export type StatusCounts = {
   invited: number;

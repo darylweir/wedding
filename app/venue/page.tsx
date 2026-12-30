@@ -46,6 +46,7 @@ export default function VenuePage() {
                   src="/images/logie-country-house.jpg"
                   alt="Logie Country House"
                   fill
+                  sizes="(min-width: 1152px) 552px, (min-width: 768px) 50vw, 100vw"
                   className="object-cover"
                 />
               </div>

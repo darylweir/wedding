@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button, Input } from "@/components/ui/form";
 
 export default function AdminLoginForm() {
   const router = useRouter();
@@ -46,23 +47,23 @@ export default function AdminLoginForm() {
       <label className="block text-sm text-white/90" htmlFor="password">
         Admin password
       </label>
-      <input
+      <Input
         id="password"
         type="password"
         autoComplete="current-password"
         value={password}
         onChange={(event) => setPassword(event.target.value)}
-        className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
         required
       />
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
-      <button
+      <Button
         type="submit"
-        className="w-full rounded-md bg-rose-400 px-4 py-2 font-medium text-[#1a2332] transition hover:bg-rose-300 disabled:opacity-50"
+        variant="accent"
+        className="w-full"
         disabled={isSubmitting}
       >
         {isSubmitting ? "Logging in..." : "Log in"}
-      </button>
+      </Button>
     </form>
   );
 }
