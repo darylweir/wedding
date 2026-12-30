@@ -6,9 +6,19 @@ POSTGRES_PASSWORD ?=
 POSTGRES_DB ?= wedding_site
 POSTGRES_IMAGE ?= postgres:16
 
-.PHONY: db-up db-down db-start db-stop db-logs db-shell db-reset
+.PHONY: db-up db-create db-down db-start db-stop db-logs db-shell db-reset
 
+# Start the existing container if there is one, otherwise create it.
+# Run db-down first to apply changed settings such as DB_PORT.
 db-up:
+	@if docker container inspect $(DB_CONTAINER_NAME) >/dev/null 2>&1; then \
+		echo "Starting existing container $(DB_CONTAINER_NAME)"; \
+		docker start $(DB_CONTAINER_NAME); \
+	else \
+		$(MAKE) --no-print-directory db-create; \
+	fi
+
+db-create:
 	@if [ -z "$(POSTGRES_PASSWORD)" ]; then \
 		echo "POSTGRES_PASSWORD is required."; \
 		echo "Usage: make db-up POSTGRES_PASSWORD='your-strong-password'"; \
