@@ -39,20 +39,6 @@ enum RoomOfferStatus {
   REJECTED
 }
 
-model Room {
-  id                        String      @id @default(cuid())
-  name                      String      @unique
-  floor                     Int
-  hasEnsuiteBathroom        Boolean     @default(true)
-  bedType                   String
-  allowsCampBedsForChildren Boolean     @default(false)
-  assignmentLimit           Int         @default(1)
-  createdAt                 DateTime    @default(now())
-  updatedAt                 DateTime    @updatedAt
-  assignedGuests            RsvpGuest[] @relation("AssignedRoom")
-  rejectedByGuests          RsvpGuest[] @relation("LastRejectedRoom")
-}
-
 model RsvpGuest {
   id                 String           @id @default(cuid())
   username           String           @unique
@@ -74,10 +60,9 @@ model RsvpGuest {
   /// Tells "no dietary needs" apart from "never asked".
   dietaryAnswered           Boolean              @default(false)
   roomOfferStatus    RoomOfferStatus  @default(NONE)
+  /// Room IDs come from lib/rooms.ts.
   roomId             String?
-  room               Room?            @relation("AssignedRoom", fields: [roomId], references: [id])
   lastRejectedRoomId String?
-  lastRejectedRoom   Room?            @relation("LastRejectedRoom", fields: [lastRejectedRoomId], references: [id])
   wantsFridayNight   Boolean?
   wantsSaturdayNight Boolean?
   wantsSundayNight   Boolean?

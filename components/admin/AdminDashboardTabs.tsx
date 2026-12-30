@@ -2,22 +2,19 @@
 
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import AdminRoomManager from "@/components/admin/AdminRoomManager";
 import AdminRoomOffers from "@/components/admin/AdminRoomOffers";
 import AdminRsvpManager from "@/components/admin/AdminRsvpManager";
 import { Button } from "@/components/ui/form";
-import type { AdminGuest, AdminRoom, AdminRoomOffer } from "@/lib/rsvp-types";
+import type { AdminGuest, AdminRoomOffer } from "@/lib/rsvp-types";
 
-type TabId = "rooms" | "guests" | "offers";
+type TabId = "guests" | "rooms";
 
 type AdminDashboardTabsProps = {
-  initialRooms: AdminRoom[];
   initialRoomOffers: AdminRoomOffer[];
   initialGuests: AdminGuest[];
 };
 
 export default function AdminDashboardTabs({
-  initialRooms,
   initialRoomOffers,
   initialGuests,
 }: AdminDashboardTabsProps) {
@@ -25,8 +22,7 @@ export default function AdminDashboardTabs({
   const searchParams = useSearchParams();
   const initialTab = useMemo<TabId>(() => {
     const tab = searchParams.get("tab");
-    if (tab === "rooms" || tab === "offers") return tab;
-    return "guests";
+    return tab === "rooms" ? tab : "guests";
   }, [searchParams]);
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -80,22 +76,9 @@ export default function AdminDashboardTabs({
         >
           Rooms
         </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("offers")}
-          className={`rounded-md px-4 py-2 text-sm font-medium ${
-            activeTab === "offers"
-              ? "border border-white/40 bg-white/20 text-white"
-              : "border border-white/30 text-white hover:bg-white/10"
-          }`}
-        >
-          Room offers
-        </button>
       </div>
 
       {activeTab === "rooms" ? (
-        <AdminRoomManager initialRooms={initialRooms} />
-      ) : activeTab === "offers" ? (
         <AdminRoomOffers initialRooms={initialRoomOffers} />
       ) : (
         <AdminRsvpManager initialGuests={initialGuests} />

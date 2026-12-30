@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { findRoom } from "@/lib/rooms";
 import {
   findFormProblem,
   getFormState,
@@ -33,6 +34,7 @@ const invitation: Invitation = {
   wantsSaturdayNight: null,
   wantsSundayNight: null,
   room: null,
+  roomSharers: [],
   children: [],
 };
 
@@ -40,14 +42,7 @@ const offered: Invitation = {
   ...invitation,
   roomId: "room-1",
   roomOfferStatus: "OFFERED",
-  room: {
-    id: "room-1",
-    name: "Tower",
-    floor: 1,
-    hasEnsuiteBathroom: true,
-    bedType: "King",
-    allowsCampBedsForChildren: false,
-  },
+  room: findRoom("room-1"),
 };
 
 const noNeeds = { requirements: [], notes: "" };

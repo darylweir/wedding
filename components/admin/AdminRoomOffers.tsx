@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { guestDisplayName } from "@/lib/guest-name";
 import { formatNights } from "@/lib/room-nights";
+import { floorLabel } from "@/lib/rooms";
 import type { AdminRoomOffer, AssignedRoomGuest } from "@/lib/rsvp-types";
 
 type OfferGroup = "accepted" | "pending" | "declined" | "unassigned";
@@ -63,7 +65,7 @@ function declinedGuestsForGroup(room: AdminRoomOffer, group: OfferGroup) {
 }
 
 function buildTableRows(rooms: AdminRoomOffer[]): TableRow[] {
-  return [...rooms]
+  return rooms
     .map((room) => {
       const group = classifyRoom(room);
       const guests: TableRow["guests"] = room.assignedGuests.map((guest) => ({
@@ -85,11 +87,7 @@ function buildTableRows(rooms: AdminRoomOffer[]): TableRow[] {
 
       return { room, group, guests };
     })
-    .sort((a, b) => {
-      const groupDiff = GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group);
-      if (groupDiff !== 0) return groupDiff;
-      return a.room.floor - b.room.floor || a.room.name.localeCompare(b.room.name);
-    });
+    .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
 }
 
 const GROUP_ORDER: OfferGroup[] = ["pending", "accepted", "declined", "unassigned"];
@@ -112,9 +110,7 @@ export default function AdminRoomOffers({ initialRooms }: AdminRoomOffersProps) 
       unassigned: [],
     };
 
-    for (const room of [...initialRooms].sort(
-      (a, b) => a.floor - b.floor || a.name.localeCompare(b.name),
-    )) {
+    for (const room of initialRooms) {
       buckets[classifyRoom(room)].push(room);
     }
 
@@ -197,18 +193,13 @@ export default function AdminRoomOffers({ initialRooms }: AdminRoomOffersProps) 
                           {GROUP_LABELS[group]}
                         </td>
                         <td className="border border-white/15 px-2 py-1">
-                          <Link
-                            href={`/admin/rooms/${room.id}`}
-                            className="text-white hover:underline"
-                          >
-                            {room.name}
-                          </Link>
+                          <span className="text-white">{room.name}</span>
                         </td>
                         <td className="border border-white/15 px-2 py-1 tabular-nums text-white/80">
                           {room.floor}
                         </td>
                         <td className="border border-white/15 px-2 py-1 text-white/80">
-                          {room.bedType}
+                          {room.beds}
                         </td>
                         <td className="border border-white/15 px-2 py-1 text-white/50">
                           —
@@ -237,12 +228,7 @@ export default function AdminRoomOffers({ initialRooms }: AdminRoomOffersProps) 
                             rowSpan={guests.length}
                             className="border border-white/15 px-2 py-1 align-top"
                           >
-                            <Link
-                              href={`/admin/rooms/${room.id}`}
-                              className="text-white hover:underline"
-                            >
-                              {room.name}
-                            </Link>
+                            <span className="text-white">{room.name}</span>
                           </td>
                           <td
                             rowSpan={guests.length}
@@ -254,7 +240,7 @@ export default function AdminRoomOffers({ initialRooms }: AdminRoomOffersProps) 
                             rowSpan={guests.length}
                             className="border border-white/15 px-2 py-1 align-top text-white/80"
                           >
-                            {room.bedType}
+                            {room.beds}
                           </td>
                         </>
                       ) : null}
@@ -310,18 +296,21 @@ export default function AdminRoomOffers({ initialRooms }: AdminRoomOffersProps) 
                         key={room.id}
                         className="rounded-md border border-white/10 bg-[#0f1724] p-4"
                       >
-                        <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-                          <Link
-                            href={`/admin/rooms/${room.id}`}
-                            className="font-medium text-white hover:underline"
-                          >
-                            {room.name}
-                          </Link>
-                          <p className="text-xs text-white/60">
-                            Floor {room.floor} • {room.bedType} •{" "}
-                            {room.assignedGuests.length}/{room.assignmentLimit}{" "}
-                            assigned
-                          </p>
+                        <div className="flex items-center gap-4">
+                          <Image
+                            src={room.photos[0].src}
+                            alt={room.photos[0].alt}
+                            sizes="6rem"
+                            className="h-16 w-24 shrink-0 rounded object-cover"
+                          />
+                          <div className="min-w-0 space-y-1">
+                            <span className="font-medium text-white">{room.name}</span>
+                            <p className="text-xs text-white/60">
+                              {floorLabel(room.floor)} • {room.beds} •{" "}
+                              {room.assignedGuests.length}/{room.assignmentLimit}{" "}
+                              assigned
+                            </p>
+                          </div>
                         </div>
 
                         {group === "unassigned" ? (

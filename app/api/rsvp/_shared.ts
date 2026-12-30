@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getGuestSession } from "@/lib/guest-auth";
+import { listRoomSharers } from "@/lib/guest-name";
+import { hasActiveRoomOffer } from "@/lib/room-offer";
+import { findRoom } from "@/lib/rooms";
 import { isRsvpClosed, RSVP_CLOSED_MESSAGE } from "@/lib/rsvp-deadline";
 import { isRsvpFlowEnabled } from "@/lib/rsvp-feature";
+import type { RoomOfferState } from "@/lib/rsvp-types";
+import { serializeGuest } from "@/lib/serialize-guest";
 
 export function ensureRsvpFlowEnabled() {
   if (!isRsvpFlowEnabled()) {
@@ -48,5 +53,32 @@ export async function requireGuestSession() {
   return {
     guestId: session.guestId,
     unauthorizedResponse: null,
+  };
+}
+
+/** Prepare a guest's own record for the browser, adding their room and who shares it. */
+export async function toInvitation<T extends RoomOfferState & { id: string }>(guest: T) {
+  const sharers = hasActiveRoomOffer(guest)
+    ? await db.rsvpGuest.findMany({
+        where: {
+          roomId: guest.roomId,
+          id: { not: guest.id },
+          roomOfferStatus: { in: ["OFFERED", "ACCEPTED"] },
+        },
+        orderBy: { createdAt: "asc" },
+        select: {
+          primaryGuestName: true,
+          primaryAcceptanceStatus: true,
+          secondaryGuestName: true,
+          secondaryAcceptanceStatus: true,
+          children: { orderBy: { createdAt: "asc" }, select: { name: true } },
+        },
+      })
+    : [];
+
+  return {
+    ...serializeGuest(guest),
+    room: findRoom(guest.roomId),
+    roomSharers: listRoomSharers(sharers),
   };
 }

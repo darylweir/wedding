@@ -4,10 +4,10 @@ import {
   ensureRsvpFlowEnabled,
   ensureRsvpOpen,
   requireGuestSession,
+  toInvitation,
 } from "@/app/api/rsvp/_shared";
 import { db } from "@/lib/db";
 import { resolveSubmission, submissionSchema } from "@/lib/rsvp-submission";
-import { serializeGuest } from "@/lib/serialize-guest";
 
 export async function POST(request: Request) {
   const blockedResponse = ensureRsvpFlowEnabled() ?? ensureRsvpOpen();
@@ -54,10 +54,9 @@ export async function POST(request: Request) {
         children: {
           orderBy: { createdAt: "asc" },
         },
-        room: true,
       },
     }),
   ]);
 
-  return NextResponse.json({ guest: serializeGuest(guest), ok: true });
+  return NextResponse.json({ guest: await toInvitation(guest), ok: true });
 }

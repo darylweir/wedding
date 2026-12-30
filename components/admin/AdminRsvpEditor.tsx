@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { Button, Field, Input, Select } from "@/components/ui/form";
 import { readError } from "@/lib/read-error";
 import { formatNights } from "@/lib/room-nights";
+import { floorLabel, type Room } from "@/lib/rooms";
 import {
   ACCEPTANCE_STATUSES,
   type AcceptanceStatus,
   type AdminGuest,
-  type AdminRoom,
   type AdultDietary,
   RSVP_USER_TYPES,
   type RsvpUserType,
@@ -29,7 +29,7 @@ type AdminRsvpEditorProps = {
     lastRejectedRoomName: string | null;
     passwordIsSet: boolean;
   };
-  rooms: Array<Pick<AdminRoom, "id" | "name" | "floor" | "assignmentLimit" | "assignedCount">>;
+  rooms: Array<Pick<Room, "id" | "name" | "floor" | "assignmentLimit"> & { assignedCount: number }>;
 };
 
 export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) {
@@ -194,7 +194,7 @@ export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) 
             <option value="">Own accommodation</option>
             {rooms.map((room) => (
               <option key={room.id} value={room.id}>
-                {room.name} (Floor {room.floor}, {room.assignedCount}/{room.assignmentLimit})
+                {room.name} ({floorLabel(room.floor)}, {room.assignedCount}/{room.assignmentLimit})
               </option>
             ))}
           </Select>

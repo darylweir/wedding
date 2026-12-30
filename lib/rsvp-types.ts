@@ -1,12 +1,12 @@
 import type {
   AcceptanceStatus,
   DietaryRequirement,
-  Room,
   RoomOfferStatus,
   RsvpChild,
   RsvpGuest,
   RsvpUserType,
 } from "@prisma/client";
+import type { Room } from "@/lib/rooms";
 
 // Types only, so this file is safe to import from client components.
 // Dates are strings here because they reach the browser as JSON.
@@ -50,11 +50,6 @@ export type ChildDetails = Pick<
 
 export type RoomOfferState = Pick<RsvpGuest, "roomId" | "roomOfferStatus">;
 
-export type RoomDetails = Pick<
-  Room,
-  "id" | "name" | "floor" | "hasEnsuiteBathroom" | "bedType" | "allowsCampBedsForChildren"
->;
-
 /** What a logged-in guest sees of their own invitation. */
 export type Invitation = HouseholdNames &
   RoomNights &
@@ -70,13 +65,10 @@ export type Invitation = HouseholdNames &
     | "email"
   > & {
     respondedAt: string | null;
-    room: RoomDetails | null;
+    room: Room | null;
+    /** Names from other RSVPs that have been offered, or have accepted, the same room. */
+    roomSharers: string[];
     children: ChildDetails[];
-  };
-
-export type AdminRoom = RoomDetails &
-  Pick<Room, "assignmentLimit"> & {
-    assignedCount: number;
   };
 
 export type AdminGuest = HouseholdNames &
@@ -104,10 +96,7 @@ export type GuestLink = HouseholdNames & Pick<RsvpGuest, "id" | "username">;
 export type DeclinedRoomGuest = GuestLink & Pick<RsvpGuest, "roomOfferStatus">;
 export type AssignedRoomGuest = DeclinedRoomGuest & RoomNights;
 
-export type AdminRoomOffer = Pick<
-  Room,
-  "id" | "name" | "floor" | "bedType" | "assignmentLimit"
-> & {
+export type AdminRoomOffer = Room & {
   assignedGuests: AssignedRoomGuest[];
   declinedByGuests: DeclinedRoomGuest[];
 };

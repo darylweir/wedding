@@ -1,5 +1,7 @@
+import Image from "next/image";
 import type { NightChoices, RoomDecision } from "@/lib/room-offer";
-import type { RoomDetails } from "@/lib/rsvp-types";
+import { formatNames } from "@/lib/guest-name";
+import { floorLabel, type Room } from "@/lib/rooms";
 
 const DECISIONS: Array<{ value: RoomDecision; label: string }> = [
   {
@@ -17,7 +19,9 @@ const NIGHTS: Array<{ value: keyof NightChoices; label: string }> = [
 ];
 
 type RoomFieldsProps = {
-  room: RoomDetails;
+  room: Room;
+  /** Names of anyone else who has been offered the room. */
+  sharers: string[];
   decision: RoomDecision | null;
   nights: NightChoices;
   onDecisionChange: (decision: RoomDecision) => void;
@@ -26,6 +30,7 @@ type RoomFieldsProps = {
 
 export default function RoomFields({
   room,
+  sharers,
   decision,
   nights,
   onDecisionChange,
@@ -45,19 +50,40 @@ export default function RoomFields({
         </a>
         .
       </p>
-      <div className="rounded-md border border-white/15 bg-[#0f1724]/50 p-4 space-y-1 text-sm">
-        <p className="text-lg font-medium text-white">{room.name}</p>
-        <p className="text-white/80">
-          {room.floor === 0 ? "Ground floor" : `Floor ${room.floor}`}
-        </p>
-        <p className="text-white/80">{room.bedType}</p>
-        <p className="text-white/80">
-          {room.hasEnsuiteBathroom ? "Ensuite bathroom" : "Shared bathroom"}
-        </p>
-        {room.allowsCampBedsForChildren ? (
-          <p className="text-white/80">Camp beds available for children</p>
-        ) : null}
+      <div className="flex flex-col gap-4 rounded-md border border-white/15 bg-[#0f1724]/50 p-4 text-sm sm:flex-row">
+        <div className="space-y-3 sm:w-64 sm:shrink-0">
+          {room.photos.map(({ src, alt }) => (
+            <Image
+              key={src.src}
+              src={src}
+              alt={alt}
+              placeholder="blur"
+              sizes="(min-width: 640px) 16rem, 100vw"
+              className="max-h-80 w-full rounded object-cover"
+            />
+          ))}
+        </div>
+        <div className="space-y-1 text-white/80">
+          <p className="text-lg font-medium text-white">{room.name}</p>
+          <p>{floorLabel(room.floor)}</p>
+          <p>{room.beds}</p>
+          <p>Bathroom: {room.bathroom}</p>
+          {room.extraBeds ? (
+            <p>
+              Space for children&apos;s beds: {room.extraBeds}. The house has five camp beds and
+              five cots to share between everyone.
+            </p>
+          ) : (
+            <p>No space for camp beds or cots</p>
+          )}
+        </div>
       </div>
+
+      {sharers.length > 0 ? (
+        <p className="rounded-md border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
+          This is a shared room. You&apos;d be sharing it with {formatNames(sharers)}.
+        </p>
+      ) : null}
 
       <div className="space-y-3 text-sm">
         {DECISIONS.map(({ value, label }) => (

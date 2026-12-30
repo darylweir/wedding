@@ -1,6 +1,8 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/form";
 import { describeDietary } from "@/lib/dietary";
+import { formatNames } from "@/lib/guest-name";
 import { formatNights } from "@/lib/room-nights";
 import { hasActiveRoomOffer } from "@/lib/room-offer";
 import type { FormStep } from "@/lib/rsvp-form";
@@ -156,9 +158,22 @@ export function RsvpDetails({ guest, onChangeStep }: RsvpDetailsProps) {
           // Someone who isn't coming has no room step to go back to.
           onChange={isAttending && guest.room ? changeStep("room") : undefined}
         >
-          <div className="mt-2 space-y-1 text-sm text-white/80">
-            {offeredRoom ? <p className="font-medium text-white">{offeredRoom.name}</p> : null}
-            <p>{roomAnswer}</p>
+          <div className="mt-2 flex items-center gap-4 text-sm text-white/80">
+            {offeredRoom ? (
+              <Image
+                src={offeredRoom.photos[0].src}
+                alt={offeredRoom.photos[0].alt}
+                sizes="6rem"
+                className="h-16 w-24 shrink-0 rounded object-cover"
+              />
+            ) : null}
+            <div className="min-w-0 space-y-1">
+              {offeredRoom ? <p className="font-medium text-white">{offeredRoom.name}</p> : null}
+              <p>{roomAnswer}</p>
+              {offeredRoom && guest.roomSharers.length > 0 ? (
+                <p>Shared with {formatNames(guest.roomSharers)}</p>
+              ) : null}
+            </div>
           </div>
         </SummarySection>
       ) : null}

@@ -2,7 +2,7 @@
 
 Next.js App Router site with a private admin RSVP MVP:
 - `/admin/login`: password login
-- `/admin`: manage rooms and RSVP users
+- `/admin`: manage RSVP users and see who has each room
 - `/admin/rsvps/[id]`: edit an individual RSVP user
 - Postgres + Prisma persistence
 
@@ -122,6 +122,7 @@ docker volume rm wedding_postgres_data
 - `lib/`: the RSVP rules, with no database or UI code where possible. Tests are in `tests/`.
   - `rsvp-submission.ts`: checks a guest's answers and works out what to save
   - `admin-rsvp.ts`: the same for admin edits
+  - `rooms.ts`: the bedrooms at Logie, with their details, photos and assignment limits
   - `room-offer.ts`: offering, accepting and releasing rooms
   - `rsvp-form.ts`: the guest form's steps, state and checks
   - `dietary.ts`: dietary options, and the age up to which we ask if a child needs a meal
@@ -146,19 +147,9 @@ docker volume rm wedding_postgres_data
 - `dietaryAnswered` (boolean; `false` means we never asked, so blank needs don't mean "none")
 - `acceptanceStatus` (`PENDING`, `ACCEPTED`, `DECLINED`)
 - `roomOfferStatus` (`NONE`, `OFFERED`, `ACCEPTED`, `REJECTED`)
-- `roomId` (nullable room assignment, null means own accommodation)
-- `lastRejectedRoomId` (nullable reference to last rejected room offer)
+- `roomId` (nullable room assignment, an ID from `lib/rooms.ts`; null means own accommodation)
+- `lastRejectedRoomId` (nullable, the last room they turned down)
 - `wantsFridayNight` / `wantsSaturdayNight` / `wantsSundayNight` (nullable booleans; set when a room offer is accepted)
-- `createdAt`, `updatedAt`
-
-`Room`:
-- `id` (cuid primary key)
-- `name` (unique)
-- `floor` (integer)
-- `hasEnsuiteBathroom` (boolean, default `true`)
-- `bedType` (free text)
-- `allowsCampBedsForChildren` (boolean)
-- `assignmentLimit` (integer, minimum 1)
 - `createdAt`, `updatedAt`
 
 `RsvpChild`:
@@ -168,6 +159,12 @@ docker volume rm wedding_postgres_data
 
 `RateLimit`: login attempt counters per action and client IP (15 minute window). Client IPs come from `x-real-ip` / `x-forwarded-for`, which Vercel sets; another host's proxy must overwrite them.
 
+### Rooms
+The bedrooms are fixed, so they live in `lib/rooms.ts` and only assignments are in the database.
+- Changing a room's details or limit needs a deploy.
+- To add a photo, put it in `public/images/rooms/` and add it to the room's `photos`.
+- Don't change or remove a room ID that guests are assigned to.
+
 ### Room assignment behavior
 - Room assignment capacity is enforced by `assignmentLimit`.
 - Capacity is counted by RSVP record count (not per-person headcount).
@@ -175,6 +172,7 @@ docker volume rm wedding_postgres_data
   - Couples: shown if at least one guest accepts
   - Single / plus-one: shown only if the primary guest accepts
 - Guests can accept the whole weekend (Fri–Mon), selected nights, or decline the room.
+- Guests offered a room that another RSVP has also been offered or accepted are told it's shared, and see the names of everyone in the other RSVPs who hasn't declined, including children.
 - If a room offer is rejected (guest declines the room, or RSVPs no while assigned):
   - RSVP `roomOfferStatus` becomes `REJECTED`
   - `lastRejectedRoomId` stores which room was rejected

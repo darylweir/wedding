@@ -306,6 +306,7 @@ export default function RsvpForm({
       {step === "room" && guest.room ? (
         <RoomFields
           room={guest.room}
+          sharers={guest.roomSharers}
           decision={values.roomDecision}
           nights={values.nights}
           onDecisionChange={(roomDecision) => update({ roomDecision })}

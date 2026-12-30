@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { errorResponse } from "@/app/api/_shared";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { resolveAdminRoomChange } from "@/lib/room-offer";
+import { findRoom } from "@/lib/rooms";
 import type { RoomOfferState } from "@/lib/rsvp-types";
 
 export type IdParams = {
@@ -18,22 +19,16 @@ export async function assignRoom(
   requestedRoomId: string | null,
   existing?: RoomOfferState & { id: string },
 ) {
-  const room = requestedRoomId
-    ? await tx.room.findUnique({
-        where: { id: requestedRoomId },
-        select: {
-          assignmentLimit: true,
-          _count: { select: { assignedGuests: { where: { id: { not: existing?.id } } } } },
-        },
-      })
-    : null;
+  const room = findRoom(requestedRoomId);
 
   return resolveAdminRoomChange({
     existing,
     requestedRoomId,
     requestedRoom: room && {
       assignmentLimit: room.assignmentLimit,
-      otherAssignments: room._count.assignedGuests,
+      otherAssignments: await tx.rsvpGuest.count({
+        where: { roomId: room.id, id: { not: existing?.id } },
+      }),
     },
   });
 }
