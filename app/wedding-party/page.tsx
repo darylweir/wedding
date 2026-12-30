@@ -76,6 +76,7 @@ export default function WeddingPartyPage() {
     { name: "Delia Silva", role: "Bridesmaid", image: "/images/wedding-party/bridal-4.jpg", description: "Gen met Delia at RELEX in 2022. What started as a work friendship became an almost daily exchange of memes, TikToks, and general shit talking. Delia is easy to be around and always has the perfect cat meme. She also makes great guacamole, loves concerts, and proudly embraces her inner emo (it was never just a phase, mom 🤘). She's a wine-lover, excellent gift-giver, and the kind of friend who promises hospital margaritas after childbirth. Fun fact: Gen and Delia's cats are half siblings!" },
     { name: "Maiju Pölkki", role: "Bridesmaid", image: "/images/wedding-party/bridal-5.jpg", description: "Gen met Maiju when Maiju was a new hire at RELEX. Gen immediately liked her and decided to basically insert herself into Maiju's life - and it worked. Maiju is gentle, thoughtful, unfailingly kind, and has been around for many of Gen's big life changes. She loves long walks with her dog, Unto, and filling her home with books, music, and art. She has that chic, Scandi-girl vibe (even though Finland isn't technically part of Scandinavia)." },
     { name: "Jenni Pensasmaa", role: "Bridesmaid", image: "/images/wedding-party/bridal-6.jpg", description: "Jenni was the first friend Gen made after moving to Finland and quickly became a trusted confidante. Gen loved the true candor in their long talks (AKA therapy sessions). Jenni is loud, bubbly, assertive, and has a great laugh. She's effortlessly cool - she can pull off 90s it-girl vintage, has a home full of plants, and can cycle 20 miles like it's nothing." },
+    { name: "Carine Pradet", role: "Bridesmaid", image: "/images/wedding-party/bridal-7.jpg", description: "Carine is French AF." },
   ];
 
   const groomsParty = [
@@ -109,11 +110,25 @@ export default function WeddingPartyPage() {
               Hover or tap on the images for a little tidbit about each person.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-              {bridalParty.map((member, index) => (
-                <div key={index}>
-                  <PartyMemberCard member={member} />
-                </div>
-              ))}
+              {bridalParty.map((member, index) => {
+                const isLast = index === bridalParty.length - 1;
+                // A single leftover card sits in the middle of the new row.
+                const centerOnTablet = isLast && bridalParty.length % 2 === 1;
+                const centerOnDesktop = isLast && bridalParty.length % 3 === 1;
+                const className = [
+                  centerOnTablet &&
+                    "sm:col-span-2 sm:w-[calc((100%-2rem)/2)] sm:justify-self-center lg:col-span-1 lg:w-full lg:justify-self-stretch",
+                  centerOnDesktop && "lg:col-start-2",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+
+                return (
+                  <div key={index} className={className}>
+                    <PartyMemberCard member={member} />
+                  </div>
+                );
+              })}
             </div>
           </div>
 
