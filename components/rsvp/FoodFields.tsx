@@ -9,7 +9,7 @@ import {
   getFormState,
   type RsvpFormValues,
 } from "@/lib/rsvp-form";
-import type { Invitation } from "@/lib/rsvp-types";
+import { hasNamedSecondGuest, type Invitation } from "@/lib/rsvp-types";
 
 function DietaryFields({
   value,
@@ -66,9 +66,10 @@ type FoodFieldsProps = {
 };
 
 export default function FoodFields({ guest, values, onChange }: FoodFieldsProps) {
-  const { primaryIsComing, secondIsComing } = getFormState(guest, values);
-  const secondName =
-    guest.userType === "COUPLE" ? guest.secondaryGuestName : values.plusOneName.trim();
+  const { primaryIsComing, secondIsComing, thirdIsComing } = getFormState(guest, values);
+  const secondName = hasNamedSecondGuest(guest.userType)
+    ? guest.secondaryGuestName
+    : values.plusOneName.trim();
 
   function updateChild(index: number, changes: Partial<ChildValues>) {
     onChange({
@@ -98,6 +99,15 @@ export default function FoodFields({ guest, values, onChange }: FoodFieldsProps)
           <DietaryFields
             value={values.secondaryDietary}
             onChange={(secondaryDietary) => onChange({ secondaryDietary })}
+          />
+        </PersonFields>
+      ) : null}
+
+      {thirdIsComing ? (
+        <PersonFields name={guest.tertiaryGuestName || "Your guest"}>
+          <DietaryFields
+            value={values.tertiaryDietary}
+            onChange={(tertiaryDietary) => onChange({ tertiaryDietary })}
           />
         </PersonFields>
       ) : null}

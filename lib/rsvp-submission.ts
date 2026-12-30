@@ -2,7 +2,12 @@ import { z } from "zod";
 import { asksAboutMeal, DIETARY_REQUIREMENTS, normalizeDietary } from "@/lib/dietary";
 import { resolveRoomReply } from "@/lib/room-offer";
 import { deriveAggregateStatus } from "@/lib/rsvp-status";
-import type { AcceptanceStatus, RoomOfferState, RsvpUserType } from "@/lib/rsvp-types";
+import {
+  type AcceptanceStatus,
+  hasNamedSecondGuest,
+  type RoomOfferState,
+  type RsvpUserType,
+} from "@/lib/rsvp-types";
 import { RuleError } from "@/lib/rule-error";
 
 const dietarySchema = z.array(z.enum(DIETARY_REQUIREMENTS)).default([]).transform(normalizeDietary);
@@ -25,9 +30,12 @@ export const submissionSchema = z
     primaryDietaryNotes: dietaryNotesSchema,
     secondaryDietary: dietarySchema,
     secondaryDietaryNotes: dietaryNotesSchema,
+    tertiaryDietary: dietarySchema,
+    tertiaryDietaryNotes: dietaryNotesSchema,
     bringingPlusOne: z.boolean().optional(),
     secondaryGuestName: z.string().trim().max(120).optional().nullable(),
     secondaryAcceptanceStatus: z.enum(["ACCEPTED", "DECLINED"]).optional().nullable(),
+    tertiaryAcceptanceStatus: z.enum(["ACCEPTED", "DECLINED"]).optional().nullable(),
     bringingChildren: z.boolean().optional(),
     children: z
       .array(
@@ -74,22 +82,23 @@ export type RsvpSubmissionBody = z.input<typeof submissionSchema>;
 type InvitedHousehold = RoomOfferState & {
   userType: RsvpUserType;
   secondaryGuestName: string | null;
+  tertiaryGuestName: string | null;
 };
 
-type SecondGuest = { name: string; status: AcceptanceStatus };
+type OtherGuest = { name: string; status: AcceptanceStatus };
 
 function resolveSecondGuest(
   household: InvitedHousehold,
   submission: RsvpSubmission,
-): SecondGuest | null {
+): OtherGuest | null {
   const submittedName = submission.secondaryGuestName || null;
 
-  if (household.userType === "COUPLE") {
+  if (hasNamedSecondGuest(household.userType)) {
     // The invited partner can't be swapped for someone else.
     const name = household.secondaryGuestName?.trim() || submittedName;
-    if (!name) throw new RuleError("Second guest name is required for couple invitations");
+    if (!name) throw new RuleError("This invitation is missing the second guest's name");
     if (!submission.secondaryAcceptanceStatus) {
-      throw new RuleError("Please choose attendance for both invited guests");
+      throw new RuleError("Please choose attendance for everyone invited");
     }
     return { name, status: submission.secondaryAcceptanceStatus };
   }
@@ -107,6 +116,20 @@ function resolveSecondGuest(
   }
 
   return null;
+}
+
+function resolveThirdGuest(
+  household: InvitedHousehold,
+  submission: RsvpSubmission,
+): OtherGuest | null {
+  if (household.userType !== "THREE_ADULTS") return null;
+
+  const name = household.tertiaryGuestName?.trim();
+  if (!name) throw new RuleError("This invitation is missing the third guest's name");
+  if (!submission.tertiaryAcceptanceStatus) {
+    throw new RuleError("Please choose attendance for everyone invited");
+  }
+  return { name, status: submission.tertiaryAcceptanceStatus };
 }
 
 function resolveChild(child: RsvpSubmission["children"][number]) {
@@ -131,9 +154,12 @@ function resolveChild(child: RsvpSubmission["children"][number]) {
 export function resolveSubmission(household: InvitedHousehold, submission: RsvpSubmission) {
   const primaryStatus = submission.primaryAcceptanceStatus;
   const secondGuest = resolveSecondGuest(household, submission);
-  const acceptanceStatus = deriveAggregateStatus(
-    secondGuest ? [primaryStatus, secondGuest.status] : [primaryStatus],
-  );
+  const thirdGuest = resolveThirdGuest(household, submission);
+  const acceptanceStatus = deriveAggregateStatus([
+    primaryStatus,
+    ...(secondGuest ? [secondGuest.status] : []),
+    ...(thirdGuest ? [thirdGuest.status] : []),
+  ]);
   const isAttending = acceptanceStatus === "ACCEPTED";
 
   if (isAttending && !submission.email) {
@@ -151,6 +177,7 @@ export function resolveSubmission(household: InvitedHousehold, submission: RsvpS
 
   const primaryIsComing = primaryStatus === "ACCEPTED";
   const secondIsComing = secondGuest?.status === "ACCEPTED";
+  const thirdIsComing = thirdGuest?.status === "ACCEPTED";
   const bringingChildren = isAttending ? Boolean(submission.bringingChildren) : null;
 
   return {
@@ -159,12 +186,16 @@ export function resolveSubmission(household: InvitedHousehold, submission: RsvpS
       primaryAcceptanceStatus: primaryStatus,
       secondaryGuestName: secondGuest?.name ?? null,
       secondaryAcceptanceStatus: secondGuest?.status ?? null,
+      tertiaryGuestName: thirdGuest?.name ?? null,
+      tertiaryAcceptanceStatus: thirdGuest?.status ?? null,
       bringingChildren,
       email: submission.email || null,
       primaryDietary: primaryIsComing ? submission.primaryDietary : [],
       primaryDietaryNotes: (primaryIsComing && submission.primaryDietaryNotes) || null,
       secondaryDietary: secondIsComing ? submission.secondaryDietary : [],
       secondaryDietaryNotes: (secondIsComing && submission.secondaryDietaryNotes) || null,
+      tertiaryDietary: thirdIsComing ? submission.tertiaryDietary : [],
+      tertiaryDietaryNotes: (thirdIsComing && submission.tertiaryDietaryNotes) || null,
       dietaryAnswered: isAttending,
       ...resolveRoomReply(household, {
         isAttending,

@@ -27,6 +27,7 @@ export async function POST(request: Request) {
     select: {
       userType: true,
       secondaryGuestName: true,
+      tertiaryGuestName: true,
       roomId: true,
       roomOfferStatus: true,
     },

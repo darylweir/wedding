@@ -1,9 +1,14 @@
-import type { AcceptanceStatus, HouseholdNames } from "@/lib/rsvp-types";
+import {
+  type AcceptanceStatus,
+  hasNamedSecondGuest,
+  type HouseholdNames,
+} from "@/lib/rsvp-types";
 
 export function guestDisplayName(guest: HouseholdNames) {
-  return guest.userType === "COUPLE" && guest.secondaryGuestName
-    ? `${guest.primaryGuestName} + ${guest.secondaryGuestName}`
-    : guest.primaryGuestName;
+  if (!hasNamedSecondGuest(guest.userType)) return guest.primaryGuestName;
+  return [guest.primaryGuestName, guest.secondaryGuestName, guest.tertiaryGuestName]
+    .filter(Boolean)
+    .join(" + ");
 }
 
 type RoomSharer = {
@@ -11,6 +16,8 @@ type RoomSharer = {
   primaryAcceptanceStatus: AcceptanceStatus;
   secondaryGuestName: string | null;
   secondaryAcceptanceStatus: AcceptanceStatus | null;
+  tertiaryGuestName: string | null;
+  tertiaryAcceptanceStatus: AcceptanceStatus | null;
   children: Array<{ name: string }>;
 };
 
@@ -20,6 +27,9 @@ export function listRoomSharers(households: RoomSharer[]) {
     ...(household.primaryAcceptanceStatus === "DECLINED" ? [] : [household.primaryGuestName]),
     ...(household.secondaryGuestName && household.secondaryAcceptanceStatus !== "DECLINED"
       ? [household.secondaryGuestName]
+      : []),
+    ...(household.tertiaryGuestName && household.tertiaryAcceptanceStatus !== "DECLINED"
+      ? [household.tertiaryGuestName]
       : []),
     ...household.children.map((child) => child.name),
   ]);

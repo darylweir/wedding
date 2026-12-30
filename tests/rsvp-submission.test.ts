@@ -10,10 +10,16 @@ type Household = Parameters<typeof resolveSubmission>[0];
 const single: Household = {
   userType: "SINGLE",
   secondaryGuestName: null,
+  tertiaryGuestName: null,
   roomId: null,
   roomOfferStatus: "NONE",
 };
 const couple: Household = { ...single, userType: "COUPLE", secondaryGuestName: "Bo" };
+const trio: Household = {
+  ...couple,
+  userType: "THREE_ADULTS",
+  tertiaryGuestName: "Cy",
+};
 const plusOne: Household = { ...single, userType: "SINGLE_WITH_PLUS_ONE" };
 const withRoom = (household: Household): Household => ({
   ...household,
@@ -66,7 +72,29 @@ describe("who is coming", () => {
   });
 
   it("needs an answer for both halves of a couple", () => {
-    expect(() => submit(couple, accept)).toThrow(/both invited guests/);
+    expect(() => submit(couple, accept)).toThrow(/everyone invited/);
+  });
+
+  it("saves an answer for each of three adults", () => {
+    const body = { ...decline, email: "cy@example.com", bringingChildren: false };
+    const { guest } = submit(trio, {
+      ...body,
+      secondaryAcceptanceStatus: "DECLINED",
+      tertiaryAcceptanceStatus: "ACCEPTED",
+      tertiaryDietary: ["VEGAN"],
+    });
+
+    expect(guest).toMatchObject({
+      acceptanceStatus: "ACCEPTED",
+      secondaryGuestName: "Bo",
+      secondaryAcceptanceStatus: "DECLINED",
+      tertiaryGuestName: "Cy",
+      tertiaryAcceptanceStatus: "ACCEPTED",
+      tertiaryDietary: ["VEGAN"],
+    });
+    expect(() => submit(trio, { ...body, secondaryAcceptanceStatus: "DECLINED" })).toThrow(
+      /everyone invited/,
+    );
   });
 
   it("saves a named plus one as accepted, and clears one who is dropped", () => {

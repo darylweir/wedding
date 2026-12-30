@@ -13,6 +13,7 @@ import {
   ACCEPTANCE_STATUSES,
   type AcceptanceStatus,
   type AdminGuest,
+  hasNamedSecondGuest,
   RSVP_USER_TYPES,
   type RsvpUserType,
 } from "@/lib/rsvp-types";
@@ -53,6 +54,7 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
   const [userType, setUserType] = useState<RsvpUserType>("SINGLE");
   const [primaryGuestName, setPrimaryGuestName] = useState("");
   const [secondaryGuestName, setSecondaryGuestName] = useState("");
+  const [tertiaryGuestName, setTertiaryGuestName] = useState("");
   const [acceptanceStatus, setAcceptanceStatus] = useState<AcceptanceStatus>("PENDING");
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState("");
@@ -80,7 +82,9 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
           userType,
           primaryGuestName: primaryGuestName.trim(),
           secondaryGuestName:
-            userType === "COUPLE" ? secondaryGuestName.trim() || null : null,
+            hasNamedSecondGuest(userType) ? secondaryGuestName.trim() || null : null,
+          tertiaryGuestName:
+            userType === "THREE_ADULTS" ? tertiaryGuestName.trim() || null : null,
           acceptanceStatus,
         }),
       });
@@ -94,6 +98,7 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
       setUserType("SINGLE");
       setPrimaryGuestName("");
       setSecondaryGuestName("");
+      setTertiaryGuestName("");
       setAcceptanceStatus("PENDING");
       router.refresh();
     } catch {
@@ -161,12 +166,22 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
               required
             />
           </Field>
-          {userType === "COUPLE" ? (
+          {hasNamedSecondGuest(userType) ? (
             <Field label="Second guest name">
               <Input
                 value={secondaryGuestName}
                 onChange={(event) => setSecondaryGuestName(event.target.value)}
                 placeholder="John Doe"
+                required
+              />
+            </Field>
+          ) : null}
+          {userType === "THREE_ADULTS" ? (
+            <Field label="Third guest name">
+              <Input
+                value={tertiaryGuestName}
+                onChange={(event) => setTertiaryGuestName(event.target.value)}
+                placeholder="Sam Doe"
                 required
               />
             </Field>

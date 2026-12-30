@@ -23,6 +23,7 @@ enum RsvpUserType {
   SINGLE
   COUPLE
   SINGLE_WITH_PLUS_ONE
+  THREE_ADULTS
 }
 
 enum DietaryRequirement {
@@ -47,9 +48,11 @@ model RsvpGuest {
   userType           RsvpUserType
   primaryGuestName   String
   secondaryGuestName String?
+  tertiaryGuestName  String?
   acceptanceStatus   AcceptanceStatus @default(PENDING)
   primaryAcceptanceStatus   AcceptanceStatus  @default(PENDING)
   secondaryAcceptanceStatus AcceptanceStatus?
+  tertiaryAcceptanceStatus  AcceptanceStatus?
   bringingChildren          Boolean?
   respondedAt               DateTime?
   email                     String?
@@ -57,6 +60,8 @@ model RsvpGuest {
   primaryDietaryNotes       String?
   secondaryDietary          DietaryRequirement[] @default([])
   secondaryDietaryNotes     String?
+  tertiaryDietary           DietaryRequirement[] @default([])
+  tertiaryDietaryNotes      String?
   /// Tells "no dietary needs" apart from "never asked".
   dietaryAnswered           Boolean              @default(false)
   roomOfferStatus    RoomOfferStatus  @default(NONE)

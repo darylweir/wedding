@@ -21,7 +21,7 @@ import {
   type RsvpFormValues,
   toSubmission,
 } from "@/lib/rsvp-form";
-import type { Invitation } from "@/lib/rsvp-types";
+import { hasNamedSecondGuest, type Invitation } from "@/lib/rsvp-types";
 
 const STEP_TITLES: Record<FormStep, string> = {
   guests: "Who's coming?",
@@ -81,12 +81,21 @@ function GuestsStep({ guest, values, onChange }: StepProps) {
         onChange={(primaryChoice) => onChange({ primaryChoice })}
       />
 
-      {guest.userType === "COUPLE" && guest.secondaryGuestName ? (
+      {hasNamedSecondGuest(guest.userType) && guest.secondaryGuestName ? (
         <AttendanceQuestion
           id="secondaryChoice"
           name={guest.secondaryGuestName}
           choice={values.secondaryChoice}
           onChange={(secondaryChoice) => onChange({ secondaryChoice })}
+        />
+      ) : null}
+
+      {guest.userType === "THREE_ADULTS" && guest.tertiaryGuestName ? (
+        <AttendanceQuestion
+          id="tertiaryChoice"
+          name={guest.tertiaryGuestName}
+          choice={values.tertiaryChoice}
+          onChange={(tertiaryChoice) => onChange({ tertiaryChoice })}
         />
       ) : null}
 

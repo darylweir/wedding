@@ -2,7 +2,7 @@ import { asksAboutMeal, normalizeDietary } from "@/lib/dietary";
 import { hasActiveRoomOffer, type NightChoices, type RoomDecision } from "@/lib/room-offer";
 import { wantsWholeWeekend } from "@/lib/room-nights";
 import type { RsvpSubmissionBody } from "@/lib/rsvp-submission";
-import type { DietaryRequirement, Invitation } from "@/lib/rsvp-types";
+import { type DietaryRequirement, hasNamedSecondGuest, type Invitation } from "@/lib/rsvp-types";
 
 export type Choice = "ACCEPTED" | "DECLINED";
 
@@ -25,12 +25,14 @@ export type ChildValues = {
 export type RsvpFormValues = {
   primaryChoice: Choice | null;
   secondaryChoice: Choice | null;
+  tertiaryChoice: Choice | null;
   bringingPlusOne: boolean | null;
   plusOneName: string;
   bringingChildren: boolean | null;
   children: ChildValues[];
   primaryDietary: DietaryValues;
   secondaryDietary: DietaryValues;
+  tertiaryDietary: DietaryValues;
   roomDecision: RoomDecision | null;
   nights: NightChoices;
   email: string;
@@ -57,6 +59,7 @@ export function initialFormValues(guest: Invitation): RsvpFormValues {
   return {
     primaryChoice,
     secondaryChoice: initialChoice(guest.secondaryAcceptanceStatus),
+    tertiaryChoice: initialChoice(guest.tertiaryAcceptanceStatus),
     // The admin may have named the plus one in advance, which isn't an answer.
     bringingPlusOne:
       primaryChoice === "ACCEPTED" && guest.respondedAt
@@ -79,6 +82,10 @@ export function initialFormValues(guest: Invitation): RsvpFormValues {
       requirements: guest.secondaryDietary,
       notes: guest.secondaryDietaryNotes ?? "",
     },
+    tertiaryDietary: {
+      requirements: guest.tertiaryDietary,
+      notes: guest.tertiaryDietaryNotes ?? "",
+    },
     roomDecision: initialRoomDecision(guest),
     nights: {
       friday: Boolean(guest.wantsFridayNight),
@@ -100,18 +107,21 @@ export function asksAboutChildMeal(child: ChildValues) {
 
 /** Which parts of the form apply, given the answers so far. */
 export function getFormState(guest: Invitation, values: RsvpFormValues) {
-  const isCouple = guest.userType === "COUPLE";
+  const asksSecond = hasNamedSecondGuest(guest.userType);
+  const asksThird = guest.userType === "THREE_ADULTS";
   const primaryIsComing = values.primaryChoice === "ACCEPTED";
   const asksPlusOne = guest.userType === "SINGLE_WITH_PLUS_ONE" && primaryIsComing;
-  const secondIsComing = isCouple
+  const secondIsComing = asksSecond
     ? values.secondaryChoice === "ACCEPTED"
     : asksPlusOne && values.bringingPlusOne === true;
+  const thirdIsComing = asksThird && values.tertiaryChoice === "ACCEPTED";
 
   const everyoneAnswered =
     values.primaryChoice !== null &&
-    (!isCouple || values.secondaryChoice !== null) &&
+    (!asksSecond || values.secondaryChoice !== null) &&
+    (!asksThird || values.tertiaryChoice !== null) &&
     (!asksPlusOne || values.bringingPlusOne !== null);
-  const isAttending = everyoneAnswered && (primaryIsComing || secondIsComing);
+  const isAttending = everyoneAnswered && (primaryIsComing || secondIsComing || thirdIsComing);
   const isDeclining = everyoneAnswered && !isAttending;
 
   const hasRoomOffer = Boolean(guest.room) && hasActiveRoomOffer(guest);
@@ -127,6 +137,7 @@ export function getFormState(guest: Invitation, values: RsvpFormValues) {
   return {
     primaryIsComing,
     secondIsComing,
+    thirdIsComing,
     asksPlusOne,
     everyoneAnswered,
     isAttending,
@@ -142,6 +153,7 @@ function findGuestsProblem(guest: Invitation, values: RsvpFormValues) {
 
   if (!everyoneAnswered) {
     if (guest.userType === "COUPLE") return "Please answer for both of you.";
+    if (guest.userType === "THREE_ADULTS") return "Please answer for all three of you.";
     return values.primaryChoice === null
       ? "Please tell us whether you can come."
       : "Please tell us whether you're bringing a plus one.";
@@ -232,11 +244,13 @@ export function reachableStep(
   return "confirm";
 }
 
-function secondGuestAnswers(guest: Invitation, values: RsvpFormValues) {
-  if (guest.userType === "COUPLE") {
+function otherGuestAnswers(guest: Invitation, values: RsvpFormValues) {
+  if (hasNamedSecondGuest(guest.userType)) {
     return {
       secondaryGuestName: guest.secondaryGuestName,
       secondaryAcceptanceStatus: values.secondaryChoice,
+      tertiaryAcceptanceStatus:
+        guest.userType === "THREE_ADULTS" ? values.tertiaryChoice : undefined,
     };
   }
 
@@ -259,18 +273,24 @@ function dietaryAnswers({ requirements, notes }: DietaryValues, isEating: boolea
 
 /** The request to send. Call it only once findFormProblem finds nothing. */
 export function toSubmission(guest: Invitation, values: RsvpFormValues) {
-  const { isAttending, showRoom, primaryIsComing, secondIsComing } = getFormState(guest, values);
+  const { isAttending, showRoom, primaryIsComing, secondIsComing, thirdIsComing } = getFormState(
+    guest,
+    values,
+  );
   const primary = dietaryAnswers(values.primaryDietary, primaryIsComing);
   const secondary = dietaryAnswers(values.secondaryDietary, secondIsComing);
+  const tertiary = dietaryAnswers(values.tertiaryDietary, thirdIsComing);
 
   return {
     email: values.email.trim() || null,
     primaryAcceptanceStatus: values.primaryChoice ?? "DECLINED",
-    ...secondGuestAnswers(guest, values),
+    ...otherGuestAnswers(guest, values),
     primaryDietary: primary.requirements,
     primaryDietaryNotes: primary.notes,
     secondaryDietary: secondary.requirements,
     secondaryDietaryNotes: secondary.notes,
+    tertiaryDietary: tertiary.requirements,
+    tertiaryDietaryNotes: tertiary.notes,
     bringingChildren: isAttending ? Boolean(values.bringingChildren) : undefined,
     children:
       isAttending && values.bringingChildren
@@ -295,7 +315,8 @@ export function toSubmission(guest: Invitation, values: RsvpFormValues) {
 export function previewInvitation(guest: Invitation, values: RsvpFormValues): Invitation {
   const { isAttending, showRoom, releasesRoom, secondIsComing } = getFormState(guest, values);
   const submission = toSubmission(guest, values);
-  const isCouple = guest.userType === "COUPLE";
+  const hasNamedSecond = hasNamedSecondGuest(guest.userType);
+  const hasThird = guest.userType === "THREE_ADULTS";
   const wholeWeekend = values.roomDecision === "FULL_WEEKEND";
   const declinesRoom = releasesRoom || (showRoom && values.roomDecision === "DECLINED");
 
@@ -303,20 +324,24 @@ export function previewInvitation(guest: Invitation, values: RsvpFormValues): In
     ...guest,
     email: submission.email,
     primaryAcceptanceStatus: submission.primaryAcceptanceStatus,
-    secondaryGuestName: isCouple
+    secondaryGuestName: hasNamedSecond
       ? guest.secondaryGuestName
       : secondIsComing
         ? values.plusOneName.trim()
         : null,
-    secondaryAcceptanceStatus: isCouple
+    secondaryAcceptanceStatus: hasNamedSecond
       ? values.secondaryChoice
       : secondIsComing
         ? "ACCEPTED"
         : null,
+    tertiaryGuestName: hasThird ? guest.tertiaryGuestName : null,
+    tertiaryAcceptanceStatus: hasThird ? values.tertiaryChoice : null,
     primaryDietary: submission.primaryDietary,
     primaryDietaryNotes: submission.primaryDietaryNotes,
     secondaryDietary: submission.secondaryDietary,
     secondaryDietaryNotes: submission.secondaryDietaryNotes,
+    tertiaryDietary: submission.tertiaryDietary,
+    tertiaryDietaryNotes: submission.tertiaryDietaryNotes,
     dietaryAnswered: isAttending,
     bringingChildren: submission.bringingChildren ?? null,
     children: submission.children.map((child, index) => ({ ...child, id: `child-${index}` })),

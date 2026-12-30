@@ -66,8 +66,10 @@ describe("saving a guest", () => {
   };
   const existing = {
     secondaryGuestName: "Sam",
+    tertiaryGuestName: null,
     primaryAcceptanceStatus: "ACCEPTED" as const,
     secondaryAcceptanceStatus: "ACCEPTED" as const,
+    tertiaryAcceptanceStatus: null,
     respondedAt: new Date(0),
   };
 
@@ -117,6 +119,47 @@ describe("saving a guest", () => {
     expect(
       resolveGuestDetails({ ...input, acceptanceStatus: "PENDING" }, existing).respondedAt,
     ).toBeNull();
+  });
+
+  it("adds a third adult to a couple, who has yet to answer", () => {
+    const trio = { ...input, userType: "THREE_ADULTS" as const, tertiaryGuestName: "Cy" };
+
+    expect(resolveGuestDetails(trio, existing)).toMatchObject({
+      secondaryGuestName: "Sam",
+      secondaryAcceptanceStatus: "ACCEPTED",
+      tertiaryGuestName: "Cy",
+      tertiaryAcceptanceStatus: "PENDING",
+      dietaryAnswered: false,
+    });
+    expect(
+      resolveGuestDetails({ ...trio, acceptanceStatus: "DECLINED" }, existing),
+    ).toMatchObject({ tertiaryAcceptanceStatus: "DECLINED" });
+  });
+
+  it("forgets the third adult when the type changes", () => {
+    expect(
+      resolveGuestDetails(
+        { ...input, userType: "COUPLE" },
+        { ...existing, tertiaryGuestName: "Cy", tertiaryAcceptanceStatus: "ACCEPTED" },
+      ),
+    ).toMatchObject({
+      tertiaryGuestName: null,
+      tertiaryAcceptanceStatus: null,
+      tertiaryDietary: [],
+      tertiaryDietaryNotes: null,
+    });
+  });
+
+  it("needs all three names for three adults, and no third name otherwise", () => {
+    const base = { username: "trio", primaryGuestName: "Ada", secondaryGuestName: "Bo" };
+    const isValid = (changes: object) => createGuestSchema.safeParse({ ...base, ...changes }).success;
+
+    expect(isValid({ userType: "THREE_ADULTS", tertiaryGuestName: "Cy" })).toBe(true);
+    expect(isValid({ userType: "THREE_ADULTS" })).toBe(false);
+    expect(
+      isValid({ userType: "THREE_ADULTS", secondaryGuestName: "", tertiaryGuestName: "Cy" }),
+    ).toBe(false);
+    expect(isValid({ userType: "COUPLE", tertiaryGuestName: "Cy" })).toBe(false);
   });
 
   it("checks the second name against the guest type and lowercases usernames", () => {

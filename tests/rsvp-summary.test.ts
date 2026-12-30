@@ -6,6 +6,7 @@ const pendingSingle: GuestForSummary = {
   acceptanceStatus: "PENDING",
   primaryAcceptanceStatus: "PENDING",
   secondaryAcceptanceStatus: null,
+  tertiaryAcceptanceStatus: null,
   secondaryGuestName: null,
   respondedAt: null,
   childCount: 0,
@@ -26,6 +27,21 @@ describe("computeGuestSummary", () => {
         secondaryAcceptanceStatus: "DECLINED",
       }),
     ).toEqual({ invited: 2, accepted: 1, declined: 1, pending: 0 });
+  });
+
+  it("counts three adults separately", () => {
+    const trio = { userType: "THREE_ADULTS" as const, secondaryGuestName: "Bo" };
+
+    expect(adults(trio)).toEqual({ invited: 3, accepted: 0, declined: 0, pending: 3 });
+    expect(
+      adults({
+        ...trio,
+        acceptanceStatus: "ACCEPTED",
+        primaryAcceptanceStatus: "DECLINED",
+        secondaryAcceptanceStatus: "DECLINED",
+        tertiaryAcceptanceStatus: "ACCEPTED",
+      }),
+    ).toEqual({ invited: 3, accepted: 1, declined: 2, pending: 0 });
   });
 
   it("keeps a partner pending until they answer", () => {

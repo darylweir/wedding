@@ -1,4 +1,4 @@
-import type { AcceptanceStatus, RsvpUserType } from "@/lib/rsvp-types";
+import { type AcceptanceStatus, hasNamedSecondGuest, type RsvpUserType } from "@/lib/rsvp-types";
 
 /** A household is attending if anyone in it is. */
 export function deriveAggregateStatus(statuses: AcceptanceStatus[]): AcceptanceStatus {
@@ -10,6 +10,7 @@ export function deriveAggregateStatus(statuses: AcceptanceStatus[]): AcceptanceS
 export type StoredAnswers = {
   primaryAcceptanceStatus: AcceptanceStatus;
   secondaryAcceptanceStatus: AcceptanceStatus | null;
+  tertiaryAcceptanceStatus: AcceptanceStatus | null;
   respondedAt: Date | null;
 };
 
@@ -36,11 +37,17 @@ export function resolveAdminStatuses({
   const primary = existing?.primaryAcceptanceStatus ?? "PENDING";
   // A newly added plus one follows the primary guest; a newly added partner has yet to answer.
   const secondary = hasSecondGuest
-    ? (existing?.secondaryAcceptanceStatus ?? (userType === "COUPLE" ? "PENDING" : primary))
+    ? (existing?.secondaryAcceptanceStatus ?? (hasNamedSecondGuest(userType) ? "PENDING" : primary))
     : null;
+  const hasThirdGuest = userType === "THREE_ADULTS";
+  const tertiary = hasThirdGuest ? (existing?.tertiaryAcceptanceStatus ?? "PENDING") : null;
 
   const keepIndividualAnswers =
-    deriveAggregateStatus(secondary ? [primary, secondary] : [primary]) === acceptanceStatus;
+    deriveAggregateStatus([
+      primary,
+      ...(secondary ? [secondary] : []),
+      ...(tertiary ? [tertiary] : []),
+    ]) === acceptanceStatus;
 
   return {
     acceptanceStatus,
@@ -48,6 +55,11 @@ export function resolveAdminStatuses({
     secondaryAcceptanceStatus: keepIndividualAnswers
       ? secondary
       : hasSecondGuest
+        ? acceptanceStatus
+        : null,
+    tertiaryAcceptanceStatus: keepIndividualAnswers
+      ? tertiary
+      : hasThirdGuest
         ? acceptanceStatus
         : null,
     // Back to pending means the guest should be asked again.

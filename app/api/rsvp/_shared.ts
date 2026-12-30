@@ -71,6 +71,8 @@ export async function toInvitation<T extends RoomOfferState & { id: string }>(gu
           primaryAcceptanceStatus: true,
           secondaryGuestName: true,
           secondaryAcceptanceStatus: true,
+          tertiaryGuestName: true,
+          tertiaryAcceptanceStatus: true,
           children: { orderBy: { createdAt: "asc" }, select: { name: true } },
         },
       })

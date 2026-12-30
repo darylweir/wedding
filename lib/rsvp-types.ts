@@ -22,11 +22,17 @@ export const RSVP_USER_TYPES = [
   "SINGLE",
   "COUPLE",
   "SINGLE_WITH_PLUS_ONE",
+  "THREE_ADULTS",
 ] as const satisfies readonly RsvpUserType[];
+
+/** Whether the second guest is invited by name and answers for themselves, unlike a plus one. */
+export function hasNamedSecondGuest(userType: RsvpUserType) {
+  return userType === "COUPLE" || userType === "THREE_ADULTS";
+}
 
 export type HouseholdNames = Pick<
   RsvpGuest,
-  "userType" | "primaryGuestName" | "secondaryGuestName"
+  "userType" | "primaryGuestName" | "secondaryGuestName" | "tertiaryGuestName"
 >;
 
 export type RoomNights = Pick<
@@ -40,6 +46,8 @@ export type AdultDietary = Pick<
   | "primaryDietaryNotes"
   | "secondaryDietary"
   | "secondaryDietaryNotes"
+  | "tertiaryDietary"
+  | "tertiaryDietaryNotes"
   | "dietaryAnswered"
 >;
 
@@ -61,6 +69,7 @@ export type Invitation = HouseholdNames &
     | "username"
     | "primaryAcceptanceStatus"
     | "secondaryAcceptanceStatus"
+    | "tertiaryAcceptanceStatus"
     | "bringingChildren"
     | "email"
   > & {
@@ -81,6 +90,7 @@ export type AdminGuest = HouseholdNames &
     | "acceptanceStatus"
     | "primaryAcceptanceStatus"
     | "secondaryAcceptanceStatus"
+    | "tertiaryAcceptanceStatus"
     | "roomOfferStatus"
     | "email"
   > & {

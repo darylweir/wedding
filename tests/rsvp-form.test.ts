@@ -10,7 +10,7 @@ import {
   toSubmission,
 } from "@/lib/rsvp-form";
 import { resolveSubmission, submissionSchema } from "@/lib/rsvp-submission";
-import type { Invitation } from "@/lib/rsvp-types";
+import { hasNamedSecondGuest, type Invitation } from "@/lib/rsvp-types";
 
 const invitation: Invitation = {
   id: "guest-1",
@@ -18,8 +18,10 @@ const invitation: Invitation = {
   userType: "SINGLE",
   primaryGuestName: "Ada",
   secondaryGuestName: null,
+  tertiaryGuestName: null,
   primaryAcceptanceStatus: "PENDING",
   secondaryAcceptanceStatus: null,
+  tertiaryAcceptanceStatus: null,
   bringingChildren: null,
   respondedAt: null,
   email: null,
@@ -27,6 +29,8 @@ const invitation: Invitation = {
   primaryDietaryNotes: null,
   secondaryDietary: [],
   secondaryDietaryNotes: null,
+  tertiaryDietary: [],
+  tertiaryDietaryNotes: null,
   dietaryAnswered: false,
   roomOfferStatus: "NONE",
   roomId: null,
@@ -52,7 +56,8 @@ function fill(guest: Invitation, changes: Partial<RsvpFormValues> = {}): RsvpFor
   return {
     ...initialFormValues(guest),
     primaryChoice: "ACCEPTED",
-    secondaryChoice: guest.userType === "COUPLE" ? "ACCEPTED" : null,
+    secondaryChoice: hasNamedSecondGuest(guest.userType) ? "ACCEPTED" : null,
+    tertiaryChoice: guest.userType === "THREE_ADULTS" ? "ACCEPTED" : null,
     bringingPlusOne: guest.userType === "SINGLE_WITH_PLUS_ONE" ? false : null,
     bringingChildren: false,
     email: "ada@example.com",
@@ -117,6 +122,12 @@ it("reopens the form with the guest's saved answers", () => {
 });
 
 const couple = { ...offered, userType: "COUPLE" as const, secondaryGuestName: "Bo" };
+const trio = {
+  ...offered,
+  userType: "THREE_ADULTS" as const,
+  secondaryGuestName: "Bo",
+  tertiaryGuestName: "Cy",
+};
 const plusOne = { ...offered, userType: "SINGLE_WITH_PLUS_ONE" as const };
 const kit = { name: "Kit", age: "3", dietary: noNeeds, needsMeal: false };
 
@@ -126,6 +137,24 @@ it.each<[string, Invitation, Partial<RsvpFormValues>]>([
   ["a guest declining without an email", invitation, { primaryChoice: "DECLINED", email: "" }],
   ["a couple", couple, { secondaryChoice: "DECLINED", roomDecision: "FULL_WEEKEND" }],
   ["a couple declining", couple, { primaryChoice: "DECLINED", secondaryChoice: "DECLINED" }],
+  [
+    "three adults",
+    trio,
+    {
+      roomDecision: "FULL_WEEKEND",
+      tertiaryDietary: { requirements: ["VEGAN"], notes: "nuts" },
+    },
+  ],
+  [
+    "three adults when only the third is coming",
+    trio,
+    { primaryChoice: "DECLINED", secondaryChoice: "DECLINED", roomDecision: "FULL_WEEKEND" },
+  ],
+  [
+    "three adults declining",
+    trio,
+    { primaryChoice: "DECLINED", secondaryChoice: "DECLINED", tertiaryChoice: "DECLINED" },
+  ],
   [
     "a plus one with children",
     plusOne,
@@ -192,6 +221,7 @@ describe("a blank form", () => {
   it.each<[Invitation, Partial<RsvpFormValues>, RegExp]>([
     [invitation, { primaryChoice: null }, /whether you can come/],
     [couple, { secondaryChoice: null }, /both of you/],
+    [trio, { tertiaryChoice: null }, /all three/],
     [plusOne, { bringingPlusOne: null }, /plus one/],
     [invitation, { bringingChildren: null }, /children/],
   ])("asks for each missing answer on the first step", (guest, changes, message) => {

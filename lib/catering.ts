@@ -8,14 +8,18 @@ export type GuestForCatering = Pick<
   | "userType"
   | "primaryGuestName"
   | "secondaryGuestName"
+  | "tertiaryGuestName"
   | "acceptanceStatus"
   | "primaryAcceptanceStatus"
   | "secondaryAcceptanceStatus"
+  | "tertiaryAcceptanceStatus"
   | "respondedAt"
   | "primaryDietary"
   | "primaryDietaryNotes"
   | "secondaryDietary"
   | "secondaryDietaryNotes"
+  | "tertiaryDietary"
+  | "tertiaryDietaryNotes"
   | "dietaryAnswered"
   | "children"
 >;
@@ -34,7 +38,7 @@ export type Diner = {
 };
 
 function dinersFor(guest: GuestForCatering): Diner[] {
-  const [primaryStatus, secondStatus] = adultStatusesForGuest(guest);
+  const [primaryStatus, secondStatus, thirdStatus] = adultStatusesForGuest(guest);
   const shared = { rsvpId: guest.id, answered: guest.dietaryAnswered };
   const diners: Diner[] = [];
 
@@ -59,6 +63,18 @@ function dinersFor(guest: GuestForCatering): Diner[] {
       needsMeal: true,
       requirements: guest.secondaryDietary,
       notes: guest.secondaryDietaryNotes,
+    });
+  }
+
+  if (thirdStatus === "ACCEPTED") {
+    diners.push({
+      ...shared,
+      key: `${guest.id}-tertiary`,
+      name: guest.tertiaryGuestName ?? "Third guest",
+      age: null,
+      needsMeal: true,
+      requirements: guest.tertiaryDietary,
+      notes: guest.tertiaryDietaryNotes,
     });
   }
 

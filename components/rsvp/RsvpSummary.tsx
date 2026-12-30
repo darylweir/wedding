@@ -89,6 +89,13 @@ function listFood(guest: Invitation) {
       answer: describe(guest.secondaryDietary, guest.secondaryDietaryNotes),
     });
   }
+  if (guest.tertiaryGuestName && guest.tertiaryAcceptanceStatus === "ACCEPTED") {
+    people.push({
+      key: "tertiary",
+      name: guest.tertiaryGuestName,
+      answer: describe(guest.tertiaryDietary, guest.tertiaryDietaryNotes),
+    });
+  }
   for (const child of guest.children) {
     people.push({
       key: child.id,
@@ -114,7 +121,8 @@ export function RsvpDetails({ guest, onChangeStep }: RsvpDetailsProps) {
   const offeredRoom = hasActiveRoomOffer(guest) ? guest.room : null;
   const isAttending =
     guest.primaryAcceptanceStatus === "ACCEPTED" ||
-    guest.secondaryAcceptanceStatus === "ACCEPTED";
+    guest.secondaryAcceptanceStatus === "ACCEPTED" ||
+    guest.tertiaryAcceptanceStatus === "ACCEPTED";
   const changeStep = (step: FormStep) => onChangeStep && (() => onChangeStep(step));
 
   return (
@@ -133,6 +141,12 @@ export function RsvpDetails({ guest, onChangeStep }: RsvpDetailsProps) {
                   ? "Plus one"
                   : STATUS_LABELS[guest.secondaryAcceptanceStatus]
               }
+            />
+          ) : null}
+          {guest.tertiaryGuestName && guest.tertiaryAcceptanceStatus ? (
+            <PersonRow
+              name={guest.tertiaryGuestName}
+              answer={STATUS_LABELS[guest.tertiaryAcceptanceStatus]}
             />
           ) : null}
           {guest.children.map((child) => (

@@ -1,4 +1,4 @@
-import type { AcceptanceStatus, AdminGuest } from "@/lib/rsvp-types";
+import { type AcceptanceStatus, type AdminGuest, hasNamedSecondGuest } from "@/lib/rsvp-types";
 
 export type GuestForSummary = Pick<
   AdminGuest,
@@ -6,6 +6,7 @@ export type GuestForSummary = Pick<
   | "acceptanceStatus"
   | "primaryAcceptanceStatus"
   | "secondaryAcceptanceStatus"
+  | "tertiaryAcceptanceStatus"
   | "secondaryGuestName"
   | "respondedAt"
   | "childCount"
@@ -40,12 +41,13 @@ function resolveAdultStatus(
   return individualStatus ?? "PENDING";
 }
 
-/** One status for the primary guest, then one for the second guest or plus one if invited. */
+/** One status for each invited adult: the primary guest, any second guest or plus one, any third. */
 export function adultStatusesForGuest(guest: Omit<GuestForSummary, "childCount">): AcceptanceStatus[] {
   // Once anyone has answered individually, the rest are pending until they do too.
   const hasIndividualAnswer = [
     guest.primaryAcceptanceStatus,
     guest.secondaryAcceptanceStatus,
+    guest.tertiaryAcceptanceStatus,
   ].some((status) => status === "ACCEPTED" || status === "DECLINED");
   const fallbackStatus = hasIndividualAnswer ? "PENDING" : guest.acceptanceStatus;
 
@@ -53,10 +55,13 @@ export function adultStatusesForGuest(guest: Omit<GuestForSummary, "childCount">
     resolveAdultStatus(guest.primaryAcceptanceStatus, fallbackStatus),
   ];
 
-  if (guest.userType === "COUPLE") {
+  if (hasNamedSecondGuest(guest.userType)) {
     statuses.push(
       resolveAdultStatus(guest.secondaryAcceptanceStatus, fallbackStatus),
     );
+    if (guest.userType === "THREE_ADULTS") {
+      statuses.push(resolveAdultStatus(guest.tertiaryAcceptanceStatus, fallbackStatus));
+    }
     return statuses;
   }
 

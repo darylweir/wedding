@@ -138,12 +138,13 @@ docker volume rm wedding_postgres_data
 `RsvpGuest`:
 - `id` (cuid primary key)
 - `username` (unique, stored in lowercase)
-- `userType` (`SINGLE`, `COUPLE`, `SINGLE_WITH_PLUS_ONE`)
+- `userType` (`SINGLE`, `COUPLE`, `SINGLE_WITH_PLUS_ONE`, `THREE_ADULTS`)
 - `primaryGuestName` (required)
-- `secondaryGuestName` (nullable, the partner or plus one)
+- `secondaryGuestName` (nullable, the partner, plus one or second of three adults)
+- `tertiaryGuestName` (nullable, only for `THREE_ADULTS`)
 - `email` (nullable; guests must give one unless nobody in the household is coming)
-- `primaryDietary` / `secondaryDietary` (lists of `VEGETARIAN`, `VEGAN`, `GLUTEN_FREE`, `LACTOSE_INTOLERANT`)
-- `primaryDietaryNotes` / `secondaryDietaryNotes` (nullable, allergies and anything else)
+- `primaryDietary` / `secondaryDietary` / `tertiaryDietary` (lists of `VEGETARIAN`, `VEGAN`, `GLUTEN_FREE`, `LACTOSE_INTOLERANT`)
+- `primaryDietaryNotes` / `secondaryDietaryNotes` / `tertiaryDietaryNotes` (nullable, allergies and anything else)
 - `dietaryAnswered` (boolean; `false` means we never asked, so blank needs don't mean "none")
 - `acceptanceStatus` (`PENDING`, `ACCEPTED`, `DECLINED`)
 - `roomOfferStatus` (`NONE`, `OFFERED`, `ACCEPTED`, `REJECTED`)
@@ -169,7 +170,7 @@ The bedrooms are fixed, so they live in `lib/rooms.ts` and only assignments are 
 - Room assignment capacity is enforced by `assignmentLimit`.
 - Capacity is counted by RSVP record count (not per-person headcount).
 - Guests with an active room assignment see the offer during RSVP after they accept attendance:
-  - Couples: shown if at least one guest accepts
+  - Couples / three adults: shown if at least one guest accepts
   - Single / plus-one: shown only if the primary guest accepts
 - Guests can accept the whole weekend (Fri–Mon), selected nights, or decline the room.
 - Guests offered a room that another RSVP has also been offered or accepted are told it's shared, and see the names of everyone in the other RSVPs who hasn't declined, including children.
