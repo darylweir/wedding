@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
   const guest = await db.rsvpGuest.findUnique({
     where: { username: parsedBody.data.username },
-    select: { id: true, passwordHash: true },
+    select: { id: true, passwordHash: true, passwordSetAt: true },
   });
 
   if (!guest || !guest.passwordHash) {
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
   }
 
-  await setGuestSession(guest.id);
+  await setGuestSession(guest.id, guest.passwordSetAt);
 
   return NextResponse.json({ ok: true });
 }

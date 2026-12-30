@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getGuestSessionGuestId } from "@/lib/guest-auth";
+import { getGuestSession } from "@/lib/guest-auth";
+import { isRsvpClosed, RSVP_CLOSED_MESSAGE } from "@/lib/rsvp-deadline";
 import { isRsvpFlowEnabled } from "@/lib/rsvp-feature";
 
 export function ensureRsvpFlowEnabled() {
@@ -11,10 +12,18 @@ export function ensureRsvpFlowEnabled() {
   return null;
 }
 
-export async function requireGuestSession() {
-  const guestId = await getGuestSessionGuestId();
+export function ensureRsvpOpen() {
+  if (isRsvpClosed()) {
+    return NextResponse.json({ error: RSVP_CLOSED_MESSAGE }, { status: 403 });
+  }
 
-  if (!guestId) {
+  return null;
+}
+
+export async function requireGuestSession() {
+  const session = await getGuestSession();
+
+  if (!session) {
     return {
       guestId: null,
       unauthorizedResponse: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
@@ -22,11 +31,14 @@ export async function requireGuestSession() {
   }
 
   const guest = await db.rsvpGuest.findUnique({
-    where: { id: guestId },
-    select: { passwordHash: true },
+    where: { id: session.guestId },
+    select: { passwordHash: true, passwordSetAt: true },
   });
 
-  if (!guest?.passwordHash) {
+  if (
+    !guest?.passwordHash ||
+    (guest.passwordSetAt?.getTime() ?? 0) !== session.passwordSetAt
+  ) {
     return {
       guestId: null,
       unauthorizedResponse: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
@@ -34,7 +46,7 @@ export async function requireGuestSession() {
   }
 
   return {
-    guestId,
+    guestId: session.guestId,
     unauthorizedResponse: null,
   };
 }

@@ -48,12 +48,13 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await hashGuestPassword(parsedBody.data.password);
+  const passwordSetAt = new Date();
   // Only succeeds if nobody has set a password since the check above.
   const { count } = await db.rsvpGuest.updateMany({
     where: { id: existingGuest.id, passwordHash: null },
     data: {
       passwordHash,
-      passwordSetAt: new Date(),
+      passwordSetAt,
     },
   });
 
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Password is already set" }, { status: 409 });
   }
 
-  await setGuestSession(existingGuest.id);
+  await setGuestSession(existingGuest.id, passwordSetAt);
 
   return NextResponse.json({ ok: true });
 }

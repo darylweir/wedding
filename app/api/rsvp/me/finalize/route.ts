@@ -1,7 +1,11 @@
 import { AcceptanceStatus, RoomOfferStatus, RsvpUserType } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { ensureRsvpFlowEnabled, requireGuestSession } from "@/app/api/rsvp/_shared";
+import {
+  ensureRsvpFlowEnabled,
+  ensureRsvpOpen,
+  requireGuestSession,
+} from "@/app/api/rsvp/_shared";
 import { db } from "@/lib/db";
 import { deriveAggregateStatus } from "@/lib/rsvp-status";
 import { serializeGuest } from "@/lib/serialize-guest";
@@ -70,6 +74,9 @@ function guestQualifiesForRoomOffer(params: {
 export async function POST(request: Request) {
   const disabledResponse = ensureRsvpFlowEnabled();
   if (disabledResponse) return disabledResponse;
+
+  const closedResponse = ensureRsvpOpen();
+  if (closedResponse) return closedResponse;
 
   const { guestId, unauthorizedResponse } = await requireGuestSession();
   if (unauthorizedResponse || !guestId) {

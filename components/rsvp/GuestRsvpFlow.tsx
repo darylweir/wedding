@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { isRsvpClosed, RSVP_CLOSED_MESSAGE, RSVP_DEADLINE_LABEL } from "@/lib/rsvp-deadline";
 
 type AcceptanceStatus = "PENDING" | "ACCEPTED" | "DECLINED";
 type RsvpUserType = "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
@@ -52,6 +53,11 @@ type Guest = {
     dietaryPreferences: string | null;
   }>;
 };
+
+function isValidChildAge(age: string) {
+  const value = Number(age);
+  return age.trim() !== "" && Number.isInteger(value) && value >= 0 && value <= 17;
+}
 
 function deriveRoomDecision(guest: Guest): RoomDecision | null {
   if (
@@ -185,11 +191,13 @@ export default function GuestRsvpFlow() {
 
   const isAuthenticated = Boolean(guest);
   const isSubmitted = Boolean(guest?.respondedAt);
-  const showSubmittedSummary = isSubmitted && !isEditingSubmitted;
-  const shouldShowChildrenSection = isAuthenticated && !showSubmittedSummary && hasAcceptedGuest;
+  const isClosed = isRsvpClosed();
+  const showSubmittedSummary = isSubmitted && (!isEditingSubmitted || isClosed);
+  const showForm = isAuthenticated && !showSubmittedSummary && !isClosed;
+  const shouldShowChildrenSection = showForm && hasAcceptedGuest;
   const shouldShowRoomSection =
-    isAuthenticated && !showSubmittedSummary && qualifiesForRoomOffer && hasActiveRoomOffer;
-  const shouldShowFinalizeSection = isAuthenticated && !showSubmittedSummary;
+    showForm && qualifiesForRoomOffer && hasActiveRoomOffer;
+  const shouldShowFinalizeSection = showForm;
   const roomNightsSelected =
     wantsFridayNight || wantsSaturdayNight || wantsSundayNight;
 
@@ -351,9 +359,9 @@ export default function GuestRsvpFlow() {
       if (
         hasAcceptedGuest &&
         bringingChildren &&
-        children.some((child) => !child.name.trim() || Number.isNaN(Number(child.age)))
+        children.some((child) => !child.name.trim() || !isValidChildAge(child.age))
       ) {
-        setError("Please complete all child name and age fields.");
+        setError("Please give each child's name and their age in whole years, from 0 to 17.");
         return;
       }
 
@@ -649,7 +657,7 @@ export default function GuestRsvpFlow() {
               </div>
             ) : null}
           </div>
-          {needsRoomResponse ? (
+          {needsRoomResponse && !isClosed ? (
             <div className="rounded-md border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
               <p>
                 We&apos;ve reserved a room for you at Logie. Please let us know whether you&apos;d
@@ -665,18 +673,24 @@ export default function GuestRsvpFlow() {
               </button>
             </div>
           ) : null}
-          <button
-            type="button"
-            onClick={handleEditRsvp}
-            disabled={isSubmitting}
-            className="rounded-md border border-white/30 px-4 py-2 text-sm text-white/90 hover:bg-white/10 disabled:opacity-50"
-          >
-            Edit my RSVP
-          </button>
+          {!isClosed ? (
+            <button
+              type="button"
+              onClick={handleEditRsvp}
+              disabled={isSubmitting}
+              className="rounded-md border border-white/30 px-4 py-2 text-sm text-white/90 hover:bg-white/10 disabled:opacity-50"
+            >
+              Edit my RSVP
+            </button>
+          ) : null}
         </div>
       ) : null}
 
-      {isAuthenticated && !showSubmittedSummary && guest ? (
+      {isAuthenticated && isClosed ? (
+        <p className="mt-6 text-white/85">{RSVP_CLOSED_MESSAGE}</p>
+      ) : null}
+
+      {showForm && guest ? (
         <div className="mt-4 space-y-6">
           <h2 className="text-2xl font-serif italic">Your invitation</h2>
 
@@ -885,8 +899,8 @@ export default function GuestRsvpFlow() {
           <h2 className="text-2xl font-serif italic">Finalize your RSVP</h2>
           <p className="text-white/85">
             {hasAcceptedGuest
-              ? "Everything looks good: submit when you're ready. If anything changes, you can come back and edit your RSVP until June 30, 2027."
-              : "We're sorry you won't be able to join us. If you change your mind, you can come back and edit your RSVP until June 30, 2027."}
+              ? `Everything looks good: submit when you're ready. If anything changes, you can come back and edit your RSVP until ${RSVP_DEADLINE_LABEL}.`
+              : `We're sorry you won't be able to join us. If you change your mind, you can come back and edit your RSVP until ${RSVP_DEADLINE_LABEL}.`}
           </p>
           {willReleaseRoomOnDecline ? (
             <p className="rounded-md border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">

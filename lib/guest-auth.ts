@@ -10,6 +10,8 @@ const SESSION_TTL_SECONDS = 60 * 60 * 12;
 type GuestSessionPayload = {
   role: "guest";
   guestId: string;
+  /** When the password was set (ms), so a reset ends older sessions for good. */
+  passwordSetAt: number;
   exp: number;
 };
 
@@ -64,6 +66,7 @@ function decodeSession(token: string): GuestSessionPayload | null {
     if (
       payload.role !== "guest" ||
       typeof payload.guestId !== "string" ||
+      typeof payload.passwordSetAt !== "number" ||
       typeof payload.exp !== "number"
     ) {
       return null;
@@ -104,11 +107,12 @@ export async function verifyGuestPassword(candidatePassword: string, storedHash:
   );
 }
 
-export async function setGuestSession(guestId: string) {
+export async function setGuestSession(guestId: string, passwordSetAt: Date | null) {
   const cookieStore = await cookies();
   const token = encodeSession({
     role: "guest",
     guestId,
+    passwordSetAt: passwordSetAt?.getTime() ?? 0,
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   });
 
@@ -126,7 +130,7 @@ export async function clearGuestSession() {
   cookieStore.delete(GUEST_COOKIE_NAME);
 }
 
-export async function getGuestSessionGuestId() {
+export async function getGuestSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(GUEST_COOKIE_NAME)?.value;
 
@@ -134,7 +138,5 @@ export async function getGuestSessionGuestId() {
     return null;
   }
 
-  const payload = decodeSession(token);
-
-  return payload?.guestId ?? null;
+  return decodeSession(token);
 }
