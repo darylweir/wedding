@@ -1,0 +1,54 @@
+import type { AcceptanceStatus, RsvpUserType } from "@prisma/client";
+
+/** A household is attending if anyone in it is. */
+export function deriveAggregateStatus(statuses: AcceptanceStatus[]): AcceptanceStatus {
+  if (statuses.some((status) => status === "ACCEPTED")) return "ACCEPTED";
+  if (statuses.every((status) => status === "DECLINED")) return "DECLINED";
+  return "PENDING";
+}
+
+type AdminStatusInput = {
+  userType: RsvpUserType;
+  secondaryGuestName: string | null;
+  /** The household status chosen by the admin. */
+  acceptanceStatus: AcceptanceStatus;
+  existing?: {
+    primaryAcceptanceStatus: AcceptanceStatus;
+    secondaryAcceptanceStatus: AcceptanceStatus | null;
+    respondedAt: Date | null;
+  };
+};
+
+/**
+ * Work out per-person statuses for an admin edit. Individual answers are kept
+ * while they agree with the chosen household status; otherwise the household
+ * status is applied to everyone.
+ */
+export function resolveAdminStatuses({
+  userType,
+  secondaryGuestName,
+  acceptanceStatus,
+  existing,
+}: AdminStatusInput) {
+  const hasSecondGuest = userType !== "SINGLE" && Boolean(secondaryGuestName);
+  const primary = existing?.primaryAcceptanceStatus ?? "PENDING";
+  // A newly added plus one follows the primary guest; a newly added partner has yet to answer.
+  const secondary = hasSecondGuest
+    ? (existing?.secondaryAcceptanceStatus ?? (userType === "COUPLE" ? "PENDING" : primary))
+    : null;
+
+  const keepIndividualAnswers =
+    deriveAggregateStatus(secondary ? [primary, secondary] : [primary]) === acceptanceStatus;
+
+  return {
+    acceptanceStatus,
+    primaryAcceptanceStatus: keepIndividualAnswers ? primary : acceptanceStatus,
+    secondaryAcceptanceStatus: keepIndividualAnswers
+      ? secondary
+      : hasSecondGuest
+        ? acceptanceStatus
+        : null,
+    // Back to pending means the guest should be asked again.
+    respondedAt: acceptanceStatus === "PENDING" ? null : (existing?.respondedAt ?? null),
+  };
+}

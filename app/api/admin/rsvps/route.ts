@@ -3,15 +3,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
+import { generateInviteCode } from "@/lib/invite-code";
+import { resolveAdminStatuses } from "@/lib/rsvp-status";
 import { serializeGuest, serializeGuests } from "@/lib/serialize-guest";
+import { newUsernameSchema } from "@/lib/username";
 
 const baseRsvpSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(3)
-    .max(64)
-    .regex(/^[a-z0-9_-]+$/i, "Username can contain letters, numbers, _ and -"),
+  username: newUsernameSchema,
   userType: z.nativeEnum(RsvpUserType),
   primaryGuestName: z.string().trim().min(1).max(120),
   secondaryGuestName: z.string().trim().max(120).optional().nullable(),
@@ -93,18 +91,25 @@ export async function POST(request: Request) {
         }
       }
 
+      const secondaryGuestName =
+        parsedBody.data.userType === RsvpUserType.SINGLE
+          ? null
+          : parsedBody.data.secondaryGuestName?.trim() || null;
+
       return tx.rsvpGuest.create({
         data: {
           username: parsedBody.data.username,
           userType: parsedBody.data.userType,
           primaryGuestName: parsedBody.data.primaryGuestName,
-          secondaryGuestName:
-            parsedBody.data.userType === RsvpUserType.SINGLE
-              ? null
-              : parsedBody.data.secondaryGuestName?.trim() || null,
+          secondaryGuestName,
+          inviteCode: generateInviteCode(),
           roomId: targetRoomId,
           roomOfferStatus: targetRoomId ? RoomOfferStatus.OFFERED : RoomOfferStatus.NONE,
-          acceptanceStatus: parsedBody.data.acceptanceStatus,
+          ...resolveAdminStatuses({
+            userType: parsedBody.data.userType,
+            secondaryGuestName,
+            acceptanceStatus: parsedBody.data.acceptanceStatus,
+          }),
         },
       });
     });

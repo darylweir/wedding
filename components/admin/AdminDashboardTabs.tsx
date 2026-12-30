@@ -49,6 +49,7 @@ type RoomOffer = {
 type Guest = {
   id: string;
   username: string;
+  inviteCode: string;
   userType: "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
   primaryGuestName: string;
   secondaryGuestName: string | null;

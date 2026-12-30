@@ -3,15 +3,20 @@ import { z } from "zod";
 import { ensureRsvpFlowEnabled } from "@/app/api/rsvp/_shared";
 import { db } from "@/lib/db";
 import { setGuestSession, verifyGuestPassword } from "@/lib/guest-auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { usernameLookupSchema } from "@/lib/username";
 
 const loginSchema = z.object({
-  username: z.string().trim().min(1).max(64),
+  username: usernameLookupSchema,
   password: z.string().min(1).max(128),
 });
 
 export async function POST(request: Request) {
   const disabledResponse = ensureRsvpFlowEnabled();
   if (disabledResponse) return disabledResponse;
+
+  const limitedResponse = await enforceRateLimit(request, "guest-login", 20);
+  if (limitedResponse) return limitedResponse;
 
   const json = await request.json().catch(() => null);
   const parsedBody = loginSchema.safeParse(json);

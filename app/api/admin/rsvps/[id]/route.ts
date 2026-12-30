@@ -3,16 +3,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
+import { resolveAdminStatuses } from "@/lib/rsvp-status";
 import { serializeGuest } from "@/lib/serialize-guest";
+import { newUsernameSchema } from "@/lib/username";
 
 const updateRsvpSchema = z
   .object({
-    username: z
-      .string()
-      .trim()
-      .min(3)
-      .max(64)
-      .regex(/^[a-z0-9_-]+$/i, "Username can contain letters, numbers, _ and -"),
+    username: newUsernameSchema,
     userType: z.nativeEnum(RsvpUserType),
     primaryGuestName: z.string().trim().min(1).max(120),
     secondaryGuestName: z.string().trim().max(120).optional().nullable(),
@@ -94,6 +91,22 @@ export async function PATCH(request: Request, { params }: Params) {
         throw new Error("RSVP_NOT_FOUND");
       }
 
+      const { username, userType, primaryGuestName, acceptanceStatus } = parsedBody.data;
+      // An omitted name means "leave it alone"; only an explicit null or "" clears it.
+      const requestedSecondaryName =
+        parsedBody.data.secondaryGuestName === undefined
+          ? existing.secondaryGuestName
+          : parsedBody.data.secondaryGuestName;
+      const secondaryGuestName =
+        userType === RsvpUserType.SINGLE ? null : requestedSecondaryName?.trim() || null;
+      const guestDetails = {
+        username,
+        userType,
+        primaryGuestName,
+        secondaryGuestName,
+        ...resolveAdminStatuses({ userType, secondaryGuestName, acceptanceStatus, existing }),
+      };
+
       if (parsedBody.data.markRoomRejected) {
         if (!existing.roomId) {
           throw new Error("NO_ROOM_TO_REJECT");
@@ -102,14 +115,7 @@ export async function PATCH(request: Request, { params }: Params) {
         return tx.rsvpGuest.update({
           where: { id },
           data: {
-            username: parsedBody.data.username,
-            userType: parsedBody.data.userType,
-            primaryGuestName: parsedBody.data.primaryGuestName,
-            secondaryGuestName:
-              parsedBody.data.userType === RsvpUserType.SINGLE
-                ? null
-                : parsedBody.data.secondaryGuestName?.trim() || null,
-            acceptanceStatus: parsedBody.data.acceptanceStatus,
+            ...guestDetails,
             lastRejectedRoomId: existing.roomId,
             roomId: null,
             roomOfferStatus: RoomOfferStatus.REJECTED,
@@ -170,14 +176,7 @@ export async function PATCH(request: Request, { params }: Params) {
       return tx.rsvpGuest.update({
         where: { id },
         data: {
-          username: parsedBody.data.username,
-          userType: parsedBody.data.userType,
-          primaryGuestName: parsedBody.data.primaryGuestName,
-          secondaryGuestName:
-            parsedBody.data.userType === RsvpUserType.SINGLE
-              ? null
-              : parsedBody.data.secondaryGuestName?.trim() || null,
-          acceptanceStatus: parsedBody.data.acceptanceStatus,
+          ...guestDetails,
           roomId: requestedRoomId,
           roomOfferStatus: nextRoomOfferStatus,
           ...(shouldClearNights

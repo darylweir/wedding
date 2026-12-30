@@ -110,6 +110,7 @@ export default function GuestRsvpFlow() {
   const [authStep, setAuthStep] = useState<"identify" | "auth">("identify");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [passwordIsSet, setPasswordIsSet] = useState<boolean | null>(null);
   const [guest, setGuest] = useState<Guest | null>(null);
   const [isEditingSubmitted, setIsEditingSubmitted] = useState(false);
@@ -208,7 +209,9 @@ export default function GuestRsvpFlow() {
 
     const hasStoredSecondGuest = Boolean(currentGuest.secondaryGuestName);
     setBringingPlusOne(
-      currentGuest.userType === "SINGLE_WITH_PLUS_ONE" ? hasStoredSecondGuest : false,
+      currentGuest.userType === "SINGLE_WITH_PLUS_ONE" &&
+        currentGuest.primaryAcceptanceStatus !== "DECLINED" &&
+        hasStoredSecondGuest,
     );
     setPlusOneName(currentGuest.secondaryGuestName ?? "");
     setSecondaryChoice(
@@ -241,12 +244,12 @@ export default function GuestRsvpFlow() {
       .catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    if (guest?.userType === "SINGLE_WITH_PLUS_ONE" && primaryChoice === "DECLINED") {
-      setBringingPlusOne(false);
-      setPlusOneName("");
-    }
-  }, [guest?.userType, primaryChoice]);
+  function handlePrimaryDecline() {
+    setPrimaryChoice("DECLINED");
+    // A plus one can only come with the primary guest.
+    setBringingPlusOne(false);
+    setPlusOneName("");
+  }
 
   async function handleLookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -262,7 +265,11 @@ export default function GuestRsvpFlow() {
       });
 
       if (!response.ok) {
-        setError("We couldn't find that username. Please check your invitation details.");
+        setError(
+          response.status === 429
+            ? "Too many attempts. Please wait 15 minutes and try again."
+            : "We couldn't find that username. Please check your invitation details.",
+        );
         return;
       }
 
@@ -288,14 +295,19 @@ export default function GuestRsvpFlow() {
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password }),
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+          ...(passwordIsSet ? {} : { inviteCode }),
+        }),
       });
 
       if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
         setError(
-          passwordIsSet
+          passwordIsSet && response.status !== 429
             ? "Login failed. Please check your password."
-            : "Could not set your password.",
+            : (data?.error ?? "Could not set your password."),
         );
         return;
       }
@@ -427,6 +439,7 @@ export default function GuestRsvpFlow() {
       setGuest(null);
       setAuthStep("identify");
       setPassword("");
+      setInviteCode("");
       setPasswordIsSet(null);
       setBringingPlusOne(false);
       setPlusOneName("");
@@ -504,6 +517,9 @@ export default function GuestRsvpFlow() {
           </label>
           <input
             id="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            autoComplete="username"
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
@@ -524,6 +540,23 @@ export default function GuestRsvpFlow() {
           <h2 className="text-2xl font-serif italic">
             {passwordIsSet ? "Log in to RSVP" : "Set your RSVP password"}
           </h2>
+          {!passwordIsSet ? (
+            <>
+              <label className="block text-sm text-white/90" htmlFor="invite-code">
+                Invite code from your invitation
+              </label>
+              <input
+                id="invite-code"
+                value={inviteCode}
+                onChange={(event) => setInviteCode(event.target.value)}
+                autoComplete="off"
+                autoCapitalize="characters"
+                maxLength={32}
+                className="w-full rounded-md border border-white/20 bg-[#0f1724] px-3 py-2 text-white outline-none ring-offset-2 focus:ring-2 focus:ring-rose-300"
+                required
+              />
+            </>
+          ) : null}
           <label className="block text-sm text-white/90" htmlFor="guest-password">
             Password
           </label>
@@ -651,7 +684,7 @@ export default function GuestRsvpFlow() {
             <p className="font-medium">{guest.primaryGuestName}</p>
             <div className="flex gap-4 text-sm">
               <label><input type="radio" checked={primaryChoice === "ACCEPTED"} onChange={() => setPrimaryChoice("ACCEPTED")} /> Happily accepts</label>
-              <label><input type="radio" checked={primaryChoice === "DECLINED"} onChange={() => setPrimaryChoice("DECLINED")} /> Regretfully declines</label>
+              <label><input type="radio" checked={primaryChoice === "DECLINED"} onChange={handlePrimaryDecline} /> Regretfully declines</label>
             </div>
           </div>
 

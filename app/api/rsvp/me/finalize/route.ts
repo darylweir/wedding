@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ensureRsvpFlowEnabled, requireGuestSession } from "@/app/api/rsvp/_shared";
 import { db } from "@/lib/db";
+import { deriveAggregateStatus } from "@/lib/rsvp-status";
 import { serializeGuest } from "@/lib/serialize-guest";
 
 const finalizeSchema = z
@@ -50,18 +51,6 @@ const finalizeSchema = z
       }
     }
   });
-
-function deriveAggregateStatus(statuses: AcceptanceStatus[]) {
-  if (statuses.some((status) => status === AcceptanceStatus.ACCEPTED)) {
-    return AcceptanceStatus.ACCEPTED;
-  }
-
-  if (statuses.every((status) => status === AcceptanceStatus.DECLINED)) {
-    return AcceptanceStatus.DECLINED;
-  }
-
-  return AcceptanceStatus.PENDING;
-}
 
 function guestQualifiesForRoomOffer(params: {
   userType: RsvpUserType;

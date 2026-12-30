@@ -121,7 +121,8 @@ docker volume rm wedding_postgres_data
 
 `RsvpGuest`:
 - `id` (cuid primary key)
-- `username` (unique)
+- `username` (unique, stored in lowercase)
+- `inviteCode` (random, shown in admin; print it on the invitation. Guests need it with their username to set a password)
 - `userType` (`SINGLE`, `COUPLE`, `SINGLE_WITH_PLUS_ONE`)
 - `primaryGuestName` (required)
 - `secondaryGuestName` (nullable, used for `COUPLE`)
@@ -141,6 +142,8 @@ docker volume rm wedding_postgres_data
 - `allowsCampBedsForChildren` (boolean)
 - `assignmentLimit` (integer, minimum 1)
 - `createdAt`, `updatedAt`
+
+`RateLimit`: login attempt counters per action and client IP (15 minute window). Client IPs come from `x-real-ip` / `x-forwarded-for`, which Vercel sets; another host's proxy must overwrite them.
 
 ### Room assignment behavior
 - Room assignment capacity is enforced by `assignmentLimit`.
@@ -164,6 +167,8 @@ docker volume rm wedding_postgres_data
    - `DATABASE_URL`
    - `ADMIN_PASSWORD`
    - `ADMIN_SESSION_SECRET`
+   - `GUEST_SESSION_SECRET`
+   - `RSVP_FLOW_ENABLED`
 3) Ensure migrations run during deployment:
    - Add a build step before `next build`:
 

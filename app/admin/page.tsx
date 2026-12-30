@@ -76,6 +76,7 @@ export default async function AdminPage() {
           initialGuests={guests.map((guest) => ({
             id: guest.id,
             username: guest.username,
+            inviteCode: guest.inviteCode,
             userType: guest.userType,
             primaryGuestName: guest.primaryGuestName,
             secondaryGuestName: guest.secondaryGuestName,

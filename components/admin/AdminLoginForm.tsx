@@ -22,7 +22,10 @@ export default function AdminLoginForm() {
       });
 
       if (!response.ok) {
-        setError("Incorrect password.");
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(
+          response.status === 429 && payload?.error ? payload.error : "Incorrect password.",
+        );
         return;
       }
 

@@ -11,6 +11,7 @@ type RsvpUserType = "SINGLE" | "COUPLE" | "SINGLE_WITH_PLUS_ONE";
 type Guest = {
   id: string;
   username: string;
+  inviteCode: string;
   userType: RsvpUserType;
   primaryGuestName: string;
   secondaryGuestName: string | null;
@@ -261,6 +262,9 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
                   <Link href={`/admin/rsvps/${guest.id}`} className="flex-1 rounded-sm">
                     <p className="font-medium text-white">{guest.username}</p>
                     <p className="text-sm text-white/80">{guestDisplayName}</p>
+                    <p className="text-xs text-white/70">
+                      Invite code: <span className="font-mono">{guest.inviteCode}</span>
+                    </p>
                     <p className="text-xs text-white/60">{guest.acceptanceStatus}</p>
                     <p className="text-xs text-white/70">{formatRoomSummary(guest)}</p>
                     <p className="text-xs text-white/70">

@@ -49,6 +49,8 @@ model Room {
 model RsvpGuest {
   id                 String           @id @default(cuid())
   username           String           @unique
+  /// Printed on the invitation; needed to set a password.
+  inviteCode         String
   passwordHash       String?
   passwordSetAt      DateTime?
   userType           RsvpUserType
@@ -72,6 +74,13 @@ model RsvpGuest {
   updatedAt          DateTime         @updatedAt
 
   @@index([roomId])
+}
+
+/// Attempt counters for login endpoints, keyed by action and client address.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
 }
 
 model RsvpChild {

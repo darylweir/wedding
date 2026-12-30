@@ -46,7 +46,7 @@ export default function AdminGuestSummary({ guests }: AdminGuestSummaryProps) {
     <section className="rounded-xl border border-white/20 bg-white/10 p-6">
       <h2 className="mb-1 text-xl font-semibold text-white">Guest summary</h2>
       <p className="mb-4 text-sm text-white/70">
-        Headcounts by response. Named children count toward both invited and accepted.
+        Headcounts by response. Named children follow their household&apos;s response.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[20rem] text-sm">

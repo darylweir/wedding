@@ -32,7 +32,7 @@ function resolveAdultStatus(
     return individualStatus;
   }
 
-  // Admin can set household status without updating per-person fields.
+  // Older records may have a household status without per-person answers.
   if (householdStatus !== "PENDING") {
     return householdStatus;
   }
@@ -41,13 +41,20 @@ function resolveAdultStatus(
 }
 
 function adultStatusesForGuest(guest: GuestForSummary): AcceptanceStatus[] {
+  // Once anyone has answered individually, the rest are pending until they do too.
+  const hasIndividualAnswer = [
+    guest.primaryAcceptanceStatus,
+    guest.secondaryAcceptanceStatus,
+  ].some((status) => status === "ACCEPTED" || status === "DECLINED");
+  const fallbackStatus = hasIndividualAnswer ? "PENDING" : guest.acceptanceStatus;
+
   const statuses: AcceptanceStatus[] = [
-    resolveAdultStatus(guest.primaryAcceptanceStatus, guest.acceptanceStatus),
+    resolveAdultStatus(guest.primaryAcceptanceStatus, fallbackStatus),
   ];
 
   if (guest.userType === "COUPLE") {
     statuses.push(
-      resolveAdultStatus(guest.secondaryAcceptanceStatus, guest.acceptanceStatus),
+      resolveAdultStatus(guest.secondaryAcceptanceStatus, fallbackStatus),
     );
     return statuses;
   }
@@ -57,7 +64,7 @@ function adultStatusesForGuest(guest: GuestForSummary): AcceptanceStatus[] {
       statuses.push(
         resolveAdultStatus(
           guest.secondaryAcceptanceStatus ?? "ACCEPTED",
-          guest.acceptanceStatus,
+          fallbackStatus,
         ),
       );
     } else if (guest.respondedAt) {
@@ -91,9 +98,11 @@ export function computeGuestSummary(guests: GuestForSummary[]): GuestSummary {
       addStatus(adults, status);
     }
 
-    // Children are recorded when attending; count them as invited once named.
+    // Children count as invited once named, and follow the household's status.
     children.invited += guest.childCount;
-    children.accepted += guest.childCount;
+    if (guest.acceptanceStatus === "DECLINED") children.declined += guest.childCount;
+    else if (guest.acceptanceStatus === "PENDING") children.pending += guest.childCount;
+    else children.accepted += guest.childCount;
   }
 
   return {

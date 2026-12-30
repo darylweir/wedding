@@ -2,14 +2,19 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { ensureRsvpFlowEnabled } from "@/app/api/rsvp/_shared";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { usernameLookupSchema } from "@/lib/username";
 
 const lookupSchema = z.object({
-  username: z.string().trim().min(1).max(64),
+  username: usernameLookupSchema,
 });
 
 export async function POST(request: Request) {
   const disabledResponse = ensureRsvpFlowEnabled();
   if (disabledResponse) return disabledResponse;
+
+  const limitedResponse = await enforceRateLimit(request, "guest-lookup", 30);
+  if (limitedResponse) return limitedResponse;
 
   const json = await request.json().catch(() => null);
   const parsedBody = lookupSchema.safeParse(json);
