@@ -7,7 +7,10 @@ import { defineConfig, env } from "prisma/config";
 loadEnv({ path: ".env" });
 loadEnv({ path: ".env.local", override: true });
 
-const prismaDatabaseUrl = env("DATABASE_URL");
+// Migrations need a direct connection, not Neon's pooled one. Local Postgres only has the one URL.
+const prismaDatabaseUrl = process.env.DB_DATABASE_URL_UNPOOLED
+  ? env("DB_DATABASE_URL_UNPOOLED")
+  : env("DB_DATABASE_URL");
 
 export default defineConfig({
   schema: "prisma/schema.prisma",

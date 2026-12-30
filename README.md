@@ -15,7 +15,7 @@ cp .env.example .env.local
 ```
 
 Required values:
-- `DATABASE_URL`: Postgres connection string
+- `DB_DATABASE_URL`: Postgres connection string
 - `ADMIN_PASSWORD`: admin page password
 - `ADMIN_SESSION_SECRET`: long random secret used to sign admin session cookies
 - `GUEST_SESSION_SECRET`: long random secret used to sign guest RSVP session cookies
@@ -37,10 +37,10 @@ make db-up POSTGRES_PASSWORD='replace-with-a-strong-password'
 cp .env.example .env.local
 ```
 
-Set `DATABASE_URL` in `.env.local` to:
+Set `DB_DATABASE_URL` in `.env.local` to:
 
 ```env
-DATABASE_URL="postgresql://wedding_user:choose-a-strong-password@localhost:5432/wedding_site?schema=public"
+DB_DATABASE_URL="postgresql://wedding_user:choose-a-strong-password@localhost:5432/wedding_site?schema=public"
 ```
 
 3) Apply migrations and generate client:
@@ -183,25 +183,15 @@ The bedrooms are fixed, so they live in `lib/rooms.ts` and only assignments are 
 
 ## Deploying to Vercel
 
-1) Provision a Postgres database (Vercel Postgres, Neon, Supabase, etc.).
-2) Set Vercel project env vars:
-   - `DATABASE_URL`
+1) Add Neon from the project's Storage tab in Vercel, with the env var prefix `DB_`. It sets:
+   - `DB_DATABASE_URL`: pooled connection, used by the app
+   - `DB_DATABASE_URL_UNPOOLED`: direct connection, used by Prisma migrations
+2) Set the remaining Vercel project env vars:
    - `ADMIN_PASSWORD`
    - `ADMIN_SESSION_SECRET`
    - `GUEST_SESSION_SECRET`
    - `RSVP_FLOW_ENABLED`
-3) Ensure migrations run during deployment:
-   - Add a build step before `next build`:
-
-```bash
-npx prisma migrate deploy && next build
-```
-
-You can set this in Vercel by updating the Build Command to:
-
-```bash
-npx prisma migrate deploy && npm run build
-```
+3) Deploy. The build command in `vercel.json` generates the Prisma client and applies migrations before building. It overrides the Build Command in the Vercel dashboard.
 
 ## Useful Commands
 
