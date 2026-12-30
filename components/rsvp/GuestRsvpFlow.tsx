@@ -7,6 +7,7 @@ import RsvpSummary from "@/components/rsvp/RsvpSummary";
 import { Button } from "@/components/ui/form";
 import { SubmitError, useSubmit } from "@/components/ui/useSubmit";
 import { isRsvpClosed, RSVP_CLOSED_MESSAGE } from "@/lib/rsvp-deadline";
+import type { FormStep } from "@/lib/rsvp-form";
 import type { Invitation } from "@/lib/rsvp-types";
 
 async function fetchInvitation() {
@@ -20,6 +21,7 @@ export default function GuestRsvpFlow() {
   const [guest, setGuest] = useState<Invitation | null>(null);
   const [lastUsername, setLastUsername] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  const [initialStep, setInitialStep] = useState<FormStep>("guests");
   const { isSubmitting, error, success, setSuccess, clearMessages, submit } = useSubmit();
 
   const isClosed = isRsvpClosed();
@@ -39,14 +41,16 @@ export default function GuestRsvpFlow() {
     setGuest(invitation);
   }
 
-  function handleEdit() {
+  function handleEdit(step: FormStep) {
     clearMessages();
+    setInitialStep(step);
     setIsEditing(true);
   }
 
   function handleSubmitted(updatedGuest: Invitation) {
     setGuest(updatedGuest);
     setIsEditing(false);
+    setInitialStep("guests");
     setSuccess("RSVP complete. Thank you!");
   }
 
@@ -56,6 +60,7 @@ export default function GuestRsvpFlow() {
       setLastUsername(guest?.username ?? "");
       setGuest(null);
       setIsEditing(false);
+      setInitialStep("guests");
       setSuccess("Logged out. You can sign in with another invitation.");
     }, "Could not log out. Please try again.");
   }
@@ -91,8 +96,10 @@ export default function GuestRsvpFlow() {
           {!showSummary && !isClosed ? (
             <RsvpForm
               guest={guest}
+              initialStep={initialStep}
               isSubmitting={isSubmitting}
               submit={submit}
+              clearMessages={clearMessages}
               onSubmitted={handleSubmitted}
             />
           ) : null}
@@ -106,8 +113,8 @@ export default function GuestRsvpFlow() {
         />
       )}
 
-      {error ? <p className="mt-5 text-sm text-rose-300">{error}</p> : null}
-      {success ? <p className="mt-5 text-sm text-emerald-300">{success}</p> : null}
+      {error ? <p role="alert" className="mt-5 text-sm text-rose-300">{error}</p> : null}
+      {success ? <p role="status" className="mt-5 text-sm text-emerald-300">{success}</p> : null}
     </div>
   );
 }

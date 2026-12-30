@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminCatering from "@/components/admin/AdminCatering";
 import AdminGuestSummary from "@/components/admin/AdminGuestSummary";
 import { Button, Field, Input, Select } from "@/components/ui/form";
 import { guestDisplayName } from "@/lib/guest-name";
@@ -129,6 +130,7 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
   return (
     <div className="space-y-8">
       <AdminGuestSummary guests={guests} />
+      <AdminCatering guests={guests} />
 
       <form
         onSubmit={handleCreate}
@@ -196,15 +198,27 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
                 key={guest.id}
                 className="flex flex-col gap-3 rounded-md border border-white/10 bg-[#0f1724] p-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <Link href={`/admin/rsvps/${guest.id}`} className="flex-1 rounded-sm">
-                  <p className="font-medium text-white">{guest.username}</p>
-                  <p className="text-sm text-white/80">{guestDisplayName(guest)}</p>
-                  <p className="text-xs text-white/60">{guest.acceptanceStatus}</p>
-                  <p className="text-xs text-white/70">{formatRoomSummary(guest)}</p>
-                  <p className="text-xs text-white/70">
-                    Created {createdAtFormat.format(new Date(guest.createdAt))}
-                  </p>
-                </Link>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/admin/rsvps/${guest.id}`} className="block rounded-sm">
+                    <p className="font-medium text-white">{guest.username}</p>
+                    <p className="text-sm text-white/80">{guestDisplayName(guest)}</p>
+                    <p className="text-xs text-white/60">{guest.acceptanceStatus}</p>
+                    <p className="text-xs text-white/70">{formatRoomSummary(guest)}</p>
+                    <p className="text-xs text-white/70">
+                      Created {createdAtFormat.format(new Date(guest.createdAt))}
+                    </p>
+                  </Link>
+                  {guest.email ? (
+                    <a
+                      href={`mailto:${guest.email}`}
+                      className="break-all text-xs text-rose-200 underline underline-offset-2"
+                    >
+                      {guest.email}
+                    </a>
+                  ) : guest.respondedAt ? (
+                    <p className="text-xs text-amber-100">No email given</p>
+                  ) : null}
+                </div>
                 <div className="flex gap-2">
                   <Button
                     onClick={() => handleDelete(guest.id)}

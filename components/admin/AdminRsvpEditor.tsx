@@ -10,6 +10,7 @@ import {
   type AcceptanceStatus,
   type AdminGuest,
   type AdminRoom,
+  type AdultDietary,
   RSVP_USER_TYPES,
   type RsvpUserType,
 } from "@/lib/rsvp-types";
@@ -17,7 +18,12 @@ import {
 type AdminRsvpEditorProps = {
   guest: Omit<
     AdminGuest,
-    "primaryAcceptanceStatus" | "secondaryAcceptanceStatus" | "respondedAt" | "childCount"
+    | "primaryAcceptanceStatus"
+    | "secondaryAcceptanceStatus"
+    | "respondedAt"
+    | "childCount"
+    | "children"
+    | keyof AdultDietary
   > & {
     roomId: string | null;
     lastRejectedRoomName: string | null;
@@ -199,6 +205,7 @@ export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) 
         {acceptedNightsLabel ? ` • Nights: ${acceptedNightsLabel}` : ""}
         {guest.lastRejectedRoomName ? ` • Last rejected: ${guest.lastRejectedRoomName}` : ""}
       </p>
+      <p className="text-xs text-white/70">Contact email: {guest.email ?? "Not given yet"}</p>
       <div className="space-y-2 rounded-md border border-white/10 bg-[#0f1724] p-4">
         <p className="text-sm text-white/90">
           Password: {passwordIsSet ? "Set" : "Not set"}

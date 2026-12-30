@@ -1,5 +1,6 @@
 import type {
   AcceptanceStatus,
+  DietaryRequirement,
   Room,
   RoomOfferStatus,
   RsvpChild,
@@ -9,7 +10,7 @@ import type {
 
 // Types only, so this file is safe to import from client components.
 // Dates are strings here because they reach the browser as JSON.
-export type { AcceptanceStatus, RoomOfferStatus, RsvpUserType };
+export type { AcceptanceStatus, DietaryRequirement, RoomOfferStatus, RsvpUserType };
 
 export const ACCEPTANCE_STATUSES = [
   "PENDING",
@@ -33,6 +34,20 @@ export type RoomNights = Pick<
   "wantsFridayNight" | "wantsSaturdayNight" | "wantsSundayNight"
 >;
 
+export type AdultDietary = Pick<
+  RsvpGuest,
+  | "primaryDietary"
+  | "primaryDietaryNotes"
+  | "secondaryDietary"
+  | "secondaryDietaryNotes"
+  | "dietaryAnswered"
+>;
+
+export type ChildDetails = Pick<
+  RsvpChild,
+  "id" | "name" | "age" | "dietary" | "dietaryPreferences" | "needsMeal"
+>;
+
 export type RoomOfferState = Pick<RsvpGuest, "roomId" | "roomOfferStatus">;
 
 export type RoomDetails = Pick<
@@ -44,6 +59,7 @@ export type RoomDetails = Pick<
 export type Invitation = HouseholdNames &
   RoomNights &
   RoomOfferState &
+  AdultDietary &
   Pick<
     RsvpGuest,
     | "id"
@@ -51,10 +67,11 @@ export type Invitation = HouseholdNames &
     | "primaryAcceptanceStatus"
     | "secondaryAcceptanceStatus"
     | "bringingChildren"
+    | "email"
   > & {
     respondedAt: string | null;
     room: RoomDetails | null;
-    children: Array<Pick<RsvpChild, "id" | "name" | "age" | "dietaryPreferences">>;
+    children: ChildDetails[];
   };
 
 export type AdminRoom = RoomDetails &
@@ -64,6 +81,7 @@ export type AdminRoom = RoomDetails &
 
 export type AdminGuest = HouseholdNames &
   RoomNights &
+  AdultDietary &
   Pick<
     RsvpGuest,
     | "id"
@@ -72,9 +90,11 @@ export type AdminGuest = HouseholdNames &
     | "primaryAcceptanceStatus"
     | "secondaryAcceptanceStatus"
     | "roomOfferStatus"
+    | "email"
   > & {
     respondedAt: string | null;
     childCount: number;
+    children: ChildDetails[];
     roomName: string | null;
     createdAt: string;
     updatedAt: string;

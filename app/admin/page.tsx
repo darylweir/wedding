@@ -9,7 +9,17 @@ export default async function AdminPage() {
     orderBy: { createdAt: "desc" },
     include: {
       room: true,
-      _count: { select: { children: true } },
+      children: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          name: true,
+          age: true,
+          dietary: true,
+          dietaryPreferences: true,
+          needsMeal: true,
+        },
+      },
     },
   });
 
@@ -83,7 +93,14 @@ export default async function AdminPage() {
             primaryAcceptanceStatus: guest.primaryAcceptanceStatus,
             secondaryAcceptanceStatus: guest.secondaryAcceptanceStatus,
             respondedAt: guest.respondedAt?.toISOString() ?? null,
-            childCount: guest._count.children,
+            childCount: guest.children.length,
+            children: guest.children,
+            email: guest.email,
+            primaryDietary: guest.primaryDietary,
+            primaryDietaryNotes: guest.primaryDietaryNotes,
+            secondaryDietary: guest.secondaryDietary,
+            secondaryDietaryNotes: guest.secondaryDietaryNotes,
+            dietaryAnswered: guest.dietaryAnswered,
             roomOfferStatus: guest.roomOfferStatus,
             roomName: guest.room?.name ?? null,
             wantsFridayNight: guest.wantsFridayNight,

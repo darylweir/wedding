@@ -25,6 +25,13 @@ enum RsvpUserType {
   SINGLE_WITH_PLUS_ONE
 }
 
+enum DietaryRequirement {
+  VEGETARIAN
+  VEGAN
+  GLUTEN_FREE
+  LACTOSE_INTOLERANT
+}
+
 enum RoomOfferStatus {
   NONE
   OFFERED
@@ -59,6 +66,13 @@ model RsvpGuest {
   secondaryAcceptanceStatus AcceptanceStatus?
   bringingChildren          Boolean?
   respondedAt               DateTime?
+  email                     String?
+  primaryDietary            DietaryRequirement[] @default([])
+  primaryDietaryNotes       String?
+  secondaryDietary          DietaryRequirement[] @default([])
+  secondaryDietaryNotes     String?
+  /// Tells "no dietary needs" apart from "never asked".
+  dietaryAnswered           Boolean              @default(false)
   roomOfferStatus    RoomOfferStatus  @default(NONE)
   roomId             String?
   room               Room?            @relation("AssignedRoom", fields: [roomId], references: [id])
@@ -87,7 +101,11 @@ model RsvpChild {
   rsvpGuest          RsvpGuest @relation(fields: [rsvpGuestId], references: [id], onDelete: Cascade)
   name               String
   age                Int
+  dietary            DietaryRequirement[] @default([])
+  /// Allergies and anything else not covered by `dietary`.
   dietaryPreferences String?
+  /// Null when the child replied before this was asked.
+  needsMeal          Boolean?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 

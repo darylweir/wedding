@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 /** Throw inside a submit action to show this message instead of the fallback. */
 export class SubmitError extends Error {}
@@ -11,10 +11,10 @@ export function useSubmit() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  function clearMessages() {
+  const clearMessages = useCallback(() => {
     setError("");
     setSuccess("");
-  }
+  }, []);
 
   const submit: RunSubmit = async (action, fallbackError) => {
     clearMessages();

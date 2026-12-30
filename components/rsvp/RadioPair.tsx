@@ -1,34 +1,40 @@
 type RadioPairProps = {
   name: string;
-  value: boolean;
+  /** Read out by screen readers to say what is being asked. */
+  label: string;
+  /** Null until the guest chooses. */
+  value: boolean | null;
   onChange: (value: boolean) => void;
   yesLabel?: string;
   noLabel?: string;
-  yesDisabled?: boolean;
 };
 
 export default function RadioPair({
   name,
+  label,
   value,
   onChange,
   yesLabel = "Yes",
   noLabel = "No",
-  yesDisabled,
 }: RadioPairProps) {
   return (
-    <div className="flex gap-4 text-sm">
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
       <label>
         <input
           type="radio"
           name={name}
-          checked={value}
+          checked={value === true}
           onChange={() => onChange(true)}
-          disabled={yesDisabled}
         />{" "}
         {yesLabel}
       </label>
       <label>
-        <input type="radio" name={name} checked={!value} onChange={() => onChange(false)} />{" "}
+        <input
+          type="radio"
+          name={name}
+          checked={value === false}
+          onChange={() => onChange(false)}
+        />{" "}
         {noLabel}
       </label>
     </div>

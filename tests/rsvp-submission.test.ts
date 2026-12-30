@@ -22,6 +22,7 @@ const withRoom = (household: Household): Household => ({
 });
 
 const accept: RsvpSubmissionBody = {
+  email: "ada@example.com",
   primaryAcceptanceStatus: "ACCEPTED",
   bringingChildren: false,
 };
@@ -99,13 +100,15 @@ describe("who is coming", () => {
 });
 
 describe("children", () => {
-  const child = { name: "Kit", age: 3, dietaryPreferences: "" };
+  const child = { name: "Kit", age: 3, dietaryPreferences: "", needsMeal: true };
 
   it("saves children when someone is attending", () => {
     const result = submit(single, { ...accept, bringingChildren: true, children: [child] });
 
     expect(result.guest.bringingChildren).toBe(true);
-    expect(result.children).toEqual([{ name: "Kit", age: 3, dietaryPreferences: null }]);
+    expect(result.children).toEqual([
+      { name: "Kit", age: 3, dietary: [], dietaryPreferences: null, needsMeal: true },
+    ]);
   });
 
   it("saves none when the guest answers no", () => {
@@ -113,11 +116,53 @@ describe("children", () => {
   });
 
   it("rejects missing or unexpected details", () => {
-    expect(() => submit(single, { primaryAcceptanceStatus: "ACCEPTED" })).toThrow(
+    expect(() => submit(single, { ...accept, bringingChildren: undefined })).toThrow(
       /children question/,
     );
     expect(() => submit(single, { ...accept, bringingChildren: true })).toThrow(/add children/);
     expect(() => submit(single, { ...decline, children: [child] })).toThrow(/only needed/);
+  });
+});
+
+describe("food and contact details", () => {
+  it("saves dietary needs only for people who are coming", () => {
+    const { guest } = submit(couple, {
+      ...accept,
+      secondaryAcceptanceStatus: "DECLINED",
+      primaryDietary: ["VEGETARIAN", "VEGAN", "GLUTEN_FREE"],
+      primaryDietaryNotes: " nuts ",
+      secondaryDietary: ["VEGAN"],
+      secondaryDietaryNotes: "shellfish",
+    });
+
+    expect(guest).toMatchObject({
+      primaryDietary: ["VEGAN", "GLUTEN_FREE"],
+      primaryDietaryNotes: "nuts",
+      secondaryDietary: [],
+      secondaryDietaryNotes: null,
+      dietaryAnswered: true,
+    });
+  });
+
+  it("asks about meals for the youngest children and assumes one for the rest", () => {
+    const save = (age: number, needsMeal?: boolean) =>
+      submit(single, {
+        ...accept,
+        bringingChildren: true,
+        children: [{ name: "Kit", age, needsMeal, dietary: ["VEGAN"] }],
+      }).children[0];
+
+    expect(() => save(3)).toThrow(/Kit needs a meal/);
+    expect(save(3, false)).toMatchObject({ needsMeal: false, dietary: [] });
+    expect(save(4, false)).toMatchObject({ needsMeal: true, dietary: ["VEGAN"] });
+  });
+
+  it("needs an email address from anyone coming", () => {
+    expect(() => submit(single, { ...accept, email: "" })).toThrow(/email address/);
+    expect(submissionSchema.safeParse({ ...accept, email: "nope" }).error?.issues[0].message).toBe(
+      "Please enter a valid email address",
+    );
+    expect(submit(single, decline).guest).toMatchObject({ email: null, dietaryAnswered: false });
   });
 });
 

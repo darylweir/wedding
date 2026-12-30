@@ -40,7 +40,8 @@ function resolveAdultStatus(
   return individualStatus ?? "PENDING";
 }
 
-function adultStatusesForGuest(guest: GuestForSummary): AcceptanceStatus[] {
+/** One status for the primary guest, then one for the second guest or plus one if invited. */
+export function adultStatusesForGuest(guest: Omit<GuestForSummary, "childCount">): AcceptanceStatus[] {
   // Once anyone has answered individually, the rest are pending until they do too.
   const hasIndividualAnswer = [
     guest.primaryAcceptanceStatus,

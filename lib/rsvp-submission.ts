@@ -1,12 +1,30 @@
 import { z } from "zod";
+import { asksAboutMeal, DIETARY_REQUIREMENTS, normalizeDietary } from "@/lib/dietary";
 import { resolveRoomReply } from "@/lib/room-offer";
 import { deriveAggregateStatus } from "@/lib/rsvp-status";
 import type { AcceptanceStatus, RoomOfferState, RsvpUserType } from "@/lib/rsvp-types";
 import { RuleError } from "@/lib/rule-error";
 
+const dietarySchema = z.array(z.enum(DIETARY_REQUIREMENTS)).default([]).transform(normalizeDietary);
+const dietaryNotesSchema = z.string().trim().max(500).optional().nullable();
+
 export const submissionSchema = z
   .object({
+    email: z
+      .string()
+      .trim()
+      .max(254)
+      .refine(
+        (value) => value === "" || z.email().safeParse(value).success,
+        "Please enter a valid email address",
+      )
+      .optional()
+      .nullable(),
     primaryAcceptanceStatus: z.enum(["ACCEPTED", "DECLINED"]),
+    primaryDietary: dietarySchema,
+    primaryDietaryNotes: dietaryNotesSchema,
+    secondaryDietary: dietarySchema,
+    secondaryDietaryNotes: dietaryNotesSchema,
     bringingPlusOne: z.boolean().optional(),
     secondaryGuestName: z.string().trim().max(120).optional().nullable(),
     secondaryAcceptanceStatus: z.enum(["ACCEPTED", "DECLINED"]).optional().nullable(),
@@ -16,7 +34,9 @@ export const submissionSchema = z
         z.object({
           name: z.string().trim().min(1).max(120),
           age: z.number().int().min(0).max(17),
-          dietaryPreferences: z.string().trim().max(300).optional().nullable(),
+          dietary: dietarySchema,
+          dietaryPreferences: dietaryNotesSchema,
+          needsMeal: z.boolean().optional().nullable(),
         }),
       )
       .default([]),
@@ -89,6 +109,21 @@ function resolveSecondGuest(
   return null;
 }
 
+function resolveChild(child: RsvpSubmission["children"][number]) {
+  const needsMeal = asksAboutMeal(child.age) ? child.needsMeal : true;
+  if (needsMeal === undefined || needsMeal === null) {
+    throw new RuleError(`Please tell us whether ${child.name} needs a meal`);
+  }
+
+  return {
+    name: child.name,
+    age: child.age,
+    needsMeal,
+    dietary: needsMeal ? child.dietary : [],
+    dietaryPreferences: (needsMeal && child.dietaryPreferences) || null,
+  };
+}
+
 /**
  * Turn a guest's answers into the changes to save.
  * Throws a RuleError when the answers don't fit the invitation.
@@ -101,6 +136,9 @@ export function resolveSubmission(household: InvitedHousehold, submission: RsvpS
   );
   const isAttending = acceptanceStatus === "ACCEPTED";
 
+  if (isAttending && !submission.email) {
+    throw new RuleError("Please give an email address so we can contact you");
+  }
   if (isAttending && submission.bringingChildren === undefined) {
     throw new RuleError("Please answer the children question first");
   }
@@ -111,6 +149,8 @@ export function resolveSubmission(household: InvitedHousehold, submission: RsvpS
     throw new RuleError("Children details are only needed when someone is attending");
   }
 
+  const primaryIsComing = primaryStatus === "ACCEPTED";
+  const secondIsComing = secondGuest?.status === "ACCEPTED";
   const bringingChildren = isAttending ? Boolean(submission.bringingChildren) : null;
 
   return {
@@ -120,18 +160,18 @@ export function resolveSubmission(household: InvitedHousehold, submission: RsvpS
       secondaryGuestName: secondGuest?.name ?? null,
       secondaryAcceptanceStatus: secondGuest?.status ?? null,
       bringingChildren,
+      email: submission.email || null,
+      primaryDietary: primaryIsComing ? submission.primaryDietary : [],
+      primaryDietaryNotes: (primaryIsComing && submission.primaryDietaryNotes) || null,
+      secondaryDietary: secondIsComing ? submission.secondaryDietary : [],
+      secondaryDietaryNotes: (secondIsComing && submission.secondaryDietaryNotes) || null,
+      dietaryAnswered: isAttending,
       ...resolveRoomReply(household, {
         isAttending,
         roomDecision: submission.roomDecision,
         nights: submission.nights,
       }),
     },
-    children: bringingChildren
-      ? submission.children.map(({ name, age, dietaryPreferences }) => ({
-          name,
-          age,
-          dietaryPreferences: dietaryPreferences || null,
-        }))
-      : [],
+    children: bringingChildren ? submission.children.map(resolveChild) : [],
   };
 }

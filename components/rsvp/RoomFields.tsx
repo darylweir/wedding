@@ -33,7 +33,6 @@ export default function RoomFields({
 }: RoomFieldsProps) {
   return (
     <>
-      <h2 className="text-2xl font-serif italic">Your room at Logie</h2>
       <p className="text-white/85">
         We&apos;ve reserved a room for you at the house. Please let us know if you&apos;d like it.{" "}
         <a

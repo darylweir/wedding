@@ -97,6 +97,22 @@ describe("saving a guest", () => {
     });
   });
 
+  it("forgets a removed guest's dietary needs, and flags a new one as not asked", () => {
+    const removed = resolveGuestDetails({ ...input, userType: "SINGLE" }, existing);
+    expect(removed).toMatchObject({ secondaryDietary: [], secondaryDietaryNotes: null });
+
+    const added = resolveGuestDetails(
+      { ...input, secondaryGuestName: "Sam" },
+      { ...existing, secondaryGuestName: null },
+    );
+    expect(added).toMatchObject({ dietaryAnswered: false });
+
+    // Fixing a typo in the name keeps everything.
+    const renamed = resolveGuestDetails({ ...input, secondaryGuestName: "Boo" }, existing);
+    expect(renamed).not.toHaveProperty("secondaryDietary");
+    expect(renamed).not.toHaveProperty("dietaryAnswered");
+  });
+
   it("asks the guest again when set back to pending", () => {
     expect(
       resolveGuestDetails({ ...input, acceptanceStatus: "PENDING" }, existing).respondedAt,

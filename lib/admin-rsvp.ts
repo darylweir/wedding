@@ -43,6 +43,8 @@ export const updateGuestSchema = guestFields
   .extend({ markRoomRejected: z.boolean().default(false) })
   .superRefine(checkSecondGuest);
 
+const NO_SECOND_GUEST_DIETARY = { secondaryDietary: [], secondaryDietaryNotes: null };
+
 /** The names, type and statuses to save for an admin create or edit. */
 export function resolveGuestDetails(
   input: Omit<GuestFields, "roomId">,
@@ -61,6 +63,10 @@ export function resolveGuestDetails(
     userType,
     primaryGuestName,
     secondaryGuestName,
+    // Don't leave one person's dietary needs behind for whoever is added next.
+    ...(secondaryGuestName ? null : NO_SECOND_GUEST_DIETARY),
+    // Someone the admin has just added hasn't been asked about theirs.
+    ...(secondaryGuestName && !existing?.secondaryGuestName ? { dietaryAnswered: false } : null),
     ...resolveAdminStatuses({ userType, secondaryGuestName, acceptanceStatus, existing }),
   };
 }

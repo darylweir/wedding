@@ -36,6 +36,7 @@ export default async function AdminRsvpEditPage({ params }: PageProps) {
           guest={{
             id: guest.id,
             username: guest.username,
+            email: guest.email,
             userType: guest.userType,
             primaryGuestName: guest.primaryGuestName,
             secondaryGuestName: guest.secondaryGuestName,

@@ -123,7 +123,9 @@ docker volume rm wedding_postgres_data
   - `rsvp-submission.ts`: checks a guest's answers and works out what to save
   - `admin-rsvp.ts`: the same for admin edits
   - `room-offer.ts`: offering, accepting and releasing rooms
-  - `rsvp-form.ts`: the guest form's state and checks
+  - `rsvp-form.ts`: the guest form's steps, state and checks
+  - `dietary.ts`: dietary options, and the age up to which we ask if a child needs a meal
+  - `catering.ts`: admin meal and dietary totals
   - `rsvp-summary.ts`: admin headcounts
   - `rsvp-types.ts`: shared types, based on the Prisma schema
 - `app/api/`: routes that check access, call the rules and save the result
@@ -137,7 +139,11 @@ docker volume rm wedding_postgres_data
 - `username` (unique, stored in lowercase)
 - `userType` (`SINGLE`, `COUPLE`, `SINGLE_WITH_PLUS_ONE`)
 - `primaryGuestName` (required)
-- `secondaryGuestName` (nullable, used for `COUPLE`)
+- `secondaryGuestName` (nullable, the partner or plus one)
+- `email` (nullable; guests must give one unless nobody in the household is coming)
+- `primaryDietary` / `secondaryDietary` (lists of `VEGETARIAN`, `VEGAN`, `GLUTEN_FREE`, `LACTOSE_INTOLERANT`)
+- `primaryDietaryNotes` / `secondaryDietaryNotes` (nullable, allergies and anything else)
+- `dietaryAnswered` (boolean; `false` means we never asked, so blank needs don't mean "none")
 - `acceptanceStatus` (`PENDING`, `ACCEPTED`, `DECLINED`)
 - `roomOfferStatus` (`NONE`, `OFFERED`, `ACCEPTED`, `REJECTED`)
 - `roomId` (nullable room assignment, null means own accommodation)
@@ -154,6 +160,11 @@ docker volume rm wedding_postgres_data
 - `allowsCampBedsForChildren` (boolean)
 - `assignmentLimit` (integer, minimum 1)
 - `createdAt`, `updatedAt`
+
+`RsvpChild`:
+- `name`, `age` (at the wedding)
+- `dietary` / `dietaryPreferences` (as for adults, with `dietaryPreferences` holding the notes)
+- `needsMeal` (nullable; guests are asked for ages 0 to 3, and older children always get one)
 
 `RateLimit`: login attempt counters per action and client IP (15 minute window). Client IPs come from `x-real-ip` / `x-forwarded-for`, which Vercel sets; another host's proxy must overwrite them.
 

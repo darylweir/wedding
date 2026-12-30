@@ -3,6 +3,8 @@ import {
   findFormProblem,
   getFormState,
   initialFormValues,
+  previewInvitation,
+  reachableStep,
   type RsvpFormValues,
   toSubmission,
 } from "@/lib/rsvp-form";
@@ -19,6 +21,12 @@ const invitation: Invitation = {
   secondaryAcceptanceStatus: null,
   bringingChildren: null,
   respondedAt: null,
+  email: null,
+  primaryDietary: [],
+  primaryDietaryNotes: null,
+  secondaryDietary: [],
+  secondaryDietaryNotes: null,
+  dietaryAnswered: false,
   roomOfferStatus: "NONE",
   roomId: null,
   wantsFridayNight: null,
@@ -42,8 +50,19 @@ const offered: Invitation = {
   },
 };
 
-function fill(guest: Invitation, changes: Partial<RsvpFormValues> = {}) {
-  return { ...initialFormValues(guest), ...changes };
+const noNeeds = { requirements: [], notes: "" };
+
+/** A guest who is coming alone, plus any changes. */
+function fill(guest: Invitation, changes: Partial<RsvpFormValues> = {}): RsvpFormValues {
+  return {
+    ...initialFormValues(guest),
+    primaryChoice: "ACCEPTED",
+    secondaryChoice: guest.userType === "COUPLE" ? "ACCEPTED" : null,
+    bringingPlusOne: guest.userType === "SINGLE_WITH_PLUS_ONE" ? false : null,
+    bringingChildren: false,
+    email: "ada@example.com",
+    ...changes,
+  };
 }
 
 describe("findFormProblem", () => {
@@ -58,16 +77,16 @@ describe("findFormProblem", () => {
   ])("with a child's age of %j, allows it: %s", (age, allowed) => {
     const values = fill(invitation, {
       bringingChildren: true,
-      children: [{ name: "Kit", age, dietaryPreferences: "" }],
+      children: [{ name: "Kit", age, dietary: noNeeds, needsMeal: true }],
     });
 
     expect(findFormProblem(invitation, values) === null).toBe(allowed);
   });
 
   it("needs a room answer, and at least one night when choosing nights", () => {
-    expect(findFormProblem(offered, fill(offered))).toMatch(/offered room/);
+    expect(findFormProblem(offered, fill(offered))?.message).toMatch(/offered room/);
     expect(
-      findFormProblem(offered, fill(offered, { roomDecision: "SELECTED_NIGHTS" })),
+      findFormProblem(offered, fill(offered, { roomDecision: "SELECTED_NIGHTS" }))?.message,
     ).toMatch(/one night/);
     expect(
       findFormProblem(offered, fill(offered, { roomDecision: "FULL_WEEKEND" })),
@@ -87,7 +106,7 @@ it("reopens the form with the guest's saved answers", () => {
     ...offered,
     primaryAcceptanceStatus: "ACCEPTED",
     bringingChildren: true,
-    children: [{ id: "child-1", name: "Kit", age: 0, dietaryPreferences: null }],
+    children: [{ id: "child-1", name: "Kit", age: 0, dietary: [], dietaryPreferences: null, needsMeal: null }],
     roomOfferStatus: "ACCEPTED",
     wantsFridayNight: true,
     wantsSaturdayNight: false,
@@ -104,11 +123,12 @@ it("reopens the form with the guest's saved answers", () => {
 
 const couple = { ...offered, userType: "COUPLE" as const, secondaryGuestName: "Bo" };
 const plusOne = { ...offered, userType: "SINGLE_WITH_PLUS_ONE" as const };
-const kit = { name: "Kit", age: "3", dietaryPreferences: "" };
+const kit = { name: "Kit", age: "3", dietary: noNeeds, needsMeal: false };
 
 it.each<[string, Invitation, Partial<RsvpFormValues>]>([
   ["a single guest", invitation, {}],
   ["a single guest declining", offered, { primaryChoice: "DECLINED" }],
+  ["a guest declining without an email", invitation, { primaryChoice: "DECLINED", email: "" }],
   ["a couple", couple, { secondaryChoice: "DECLINED", roomDecision: "FULL_WEEKEND" }],
   ["a couple declining", couple, { primaryChoice: "DECLINED", secondaryChoice: "DECLINED" }],
   [
@@ -134,5 +154,104 @@ it.each<[string, Invitation, Partial<RsvpFormValues>]>([
   expect(findFormProblem(guest, values)).toBeNull();
   // Go through JSON, as the real request does.
   const body = JSON.parse(JSON.stringify(toSubmission(guest, values)));
-  expect(() => resolveSubmission(guest, submissionSchema.parse(body))).not.toThrow();
+  const saved = resolveSubmission(guest, submissionSchema.parse(body));
+
+  // The review before sending must match what is saved.
+  const savedGuest: Record<string, unknown> = saved.guest;
+  const preview = previewInvitation(guest, values);
+  for (const key of Object.keys(savedGuest)) {
+    if (key in preview && !(savedGuest.roomId === null && key.startsWith("wants"))) {
+      expect(preview, key).toHaveProperty(key, savedGuest[key]);
+    }
+  }
+  expect(preview.children).toMatchObject(saved.children);
+});
+
+describe("a blank form", () => {
+  it("starts with nothing chosen", () => {
+    expect(initialFormValues(couple)).toMatchObject({
+      primaryChoice: null,
+      secondaryChoice: null,
+      bringingChildren: null,
+    });
+    // Named by the admin in advance, but the guest hasn't said yes.
+    expect(initialFormValues({ ...plusOne, secondaryGuestName: "Sam" })).toMatchObject({
+      bringingPlusOne: null,
+      plusOneName: "Sam",
+    });
+  });
+
+  it("doesn't treat unanswered as declining", () => {
+    expect(getFormState(couple, initialFormValues(couple))).toMatchObject({
+      isAttending: false,
+      isDeclining: false,
+      releasesRoom: false,
+    });
+  });
+
+  it("waits for both halves of a couple", () => {
+    const state = getFormState(couple, fill(couple, { secondaryChoice: null }));
+    expect(state).toMatchObject({ everyoneAnswered: false, isAttending: false });
+  });
+
+  it.each<[Invitation, Partial<RsvpFormValues>, RegExp]>([
+    [invitation, { primaryChoice: null }, /whether you can come/],
+    [couple, { secondaryChoice: null }, /both of you/],
+    [plusOne, { bringingPlusOne: null }, /plus one/],
+    [invitation, { bringingChildren: null }, /children/],
+  ])("asks for each missing answer on the first step", (guest, changes, message) => {
+    expect(findFormProblem(guest, fill(guest, changes))).toEqual({
+      step: "guests",
+      message: expect.stringMatching(message),
+    });
+  });
+});
+
+describe("steps", () => {
+  it("skips food and room when nobody is coming", () => {
+    const values = fill(offered, { primaryChoice: "DECLINED" });
+    expect(getFormState(offered, values).steps).toEqual(["guests", "confirm"]);
+  });
+
+  it("includes the room only when one is offered", () => {
+    expect(getFormState(invitation, fill(invitation)).steps).toEqual([
+      "guests",
+      "food",
+      "confirm",
+    ]);
+    expect(getFormState(offered, fill(offered)).steps).toEqual([
+      "guests",
+      "food",
+      "room",
+      "confirm",
+    ]);
+  });
+
+  it("won't jump past unanswered questions", () => {
+    expect(reachableStep(offered, initialFormValues(offered), "confirm")).toBe("guests");
+    expect(reachableStep(offered, fill(offered), "confirm")).toBe("room");
+    expect(reachableStep(offered, fill(offered), "food")).toBe("food");
+    const declined = fill(offered, { primaryChoice: "DECLINED" });
+    expect(reachableStep(offered, declined, "room")).toBe("confirm");
+  });
+});
+
+it.each([
+  ["3", true],
+  ["4", false],
+])("asks whether a child aged %s needs a meal: %s", (age, asks) => {
+  const values = fill(invitation, {
+    bringingChildren: true,
+    children: [{ ...kit, age, needsMeal: null }],
+  });
+  expect(findFormProblem(invitation, values)?.step === "food").toBe(asks);
+});
+
+it("needs a valid email, unless nobody is coming", () => {
+  const problem = (changes: Partial<RsvpFormValues>) =>
+    findFormProblem(invitation, fill(invitation, changes))?.message;
+
+  expect(problem({ email: " " })).toMatch(/give an email/);
+  expect(problem({ email: "ada@example" })).toMatch(/valid email/);
+  expect(problem({ email: "", primaryChoice: "DECLINED" })).toBeUndefined();
 });
