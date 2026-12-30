@@ -39,14 +39,15 @@ export default function RoomFields({
   return (
     <>
       <p className="text-white/85">
-        We&apos;ve reserved a room for you at the house. Please let us know if you&apos;d like it.{" "}
+        We&apos;ve reserved a room for you at the house. Please let us know if you&apos;d like it. If
+        you would like to see more photos or view the layout of the house, visit the{" "}
         <a
           href="https://www.logiecountryhouse.co.uk/logie-country-house-floor-plans/"
           target="_blank"
           rel="noopener noreferrer"
           className="text-rose-200 underline underline-offset-2 hover:text-rose-100"
         >
-          View the Logie floor plans
+          Logie website
         </a>
         .
       </p>
