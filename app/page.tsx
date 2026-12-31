@@ -92,7 +92,7 @@ export default function Home() {
               href="/rsvp"
               className="inline-block px-8 py-4 bg-white/20 backdrop-blur-md text-white font-semibold text-lg rounded-lg border border-white/30 hover:bg-white/40 transition-all shadow-lg hover:shadow-xl uppercase tracking-wide"
             >
-              RSVP HERE
+              RSVP here by June 1
             </a>
           </div>
         </div>
