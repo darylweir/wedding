@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, type ReactNode, useState } from "react";
 import { useRouter } from "next/navigation";
 import AdminConfirmationEmail from "@/components/admin/AdminConfirmationEmail";
 import { Button, Field, Input, Select } from "@/components/ui/form";
@@ -34,9 +34,11 @@ type AdminRsvpEditorProps = {
     hasResponded: boolean;
   };
   rooms: Array<Pick<Room, "id" | "name" | "floor" | "assignmentLimit"> & { assignedCount: number }>;
+  /** The guest's saved answers, shown read-only among the fields. */
+  children: ReactNode;
 };
 
-export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) {
+export default function AdminRsvpEditor({ guest, rooms, children }: AdminRsvpEditorProps) {
   const router = useRouter();
   const [username, setUsername] = useState(guest.username);
   const [userType, setUserType] = useState<RsvpUserType>(guest.userType);
@@ -225,6 +227,7 @@ export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) 
         {acceptedNightsLabel ? ` • Nights: ${acceptedNightsLabel}` : ""}
         {guest.lastRejectedRoomName ? ` • Last rejected: ${guest.lastRejectedRoomName}` : ""}
       </p>
+      {children}
       <AdminConfirmationEmail
         guestId={guest.id}
         email={guest.email}
