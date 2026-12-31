@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { errorResponse, ruleErrorResponse } from "@/app/api/_shared";
 import {
   ensureRsvpFlowEnabled,
@@ -7,6 +7,7 @@ import {
   toInvitation,
 } from "@/app/api/rsvp/_shared";
 import { db } from "@/lib/db";
+import { sendConfirmationEmail } from "@/lib/rsvp-email";
 import { resolveSubmission, submissionSchema } from "@/lib/rsvp-submission";
 
 export async function POST(request: Request) {
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
       tertiaryGuestName: true,
       roomId: true,
       roomOfferStatus: true,
+      respondedAt: true,
     },
   });
   if (!household) return errorResponse("Guest not found", 404);
@@ -59,5 +61,9 @@ export async function POST(request: Request) {
     }),
   ]);
 
-  return NextResponse.json({ guest: await toInvitation(guest), ok: true });
+  const invitation = await toInvitation(guest);
+  // Sent after the response, so a slow or failed email can't hold up the RSVP.
+  after(() => sendConfirmationEmail(invitation, { isUpdate: household.respondedAt !== null }));
+
+  return NextResponse.json({ guest: invitation, ok: true });
 }

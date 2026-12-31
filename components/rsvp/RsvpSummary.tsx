@@ -1,35 +1,16 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/form";
-import { describeDietary } from "@/lib/dietary";
 import { formatNames } from "@/lib/guest-name";
-import { formatNights } from "@/lib/room-nights";
 import { hasActiveRoomOffer } from "@/lib/room-offer";
+import {
+  describeRoomAnswer,
+  isAnyoneAttending,
+  listAttendance,
+  listFood,
+} from "@/lib/rsvp-answers";
 import type { FormStep } from "@/lib/rsvp-form";
-import type { AcceptanceStatus, DietaryRequirement, Invitation } from "@/lib/rsvp-types";
-
-const STATUS_LABELS: Record<AcceptanceStatus, string> = {
-  ACCEPTED: "Happily accepts",
-  DECLINED: "Regretfully declines",
-  PENDING: "Pending",
-};
-
-function describeRoomAnswer(guest: Invitation) {
-  switch (guest.roomOfferStatus) {
-    case "REJECTED":
-      return "Declined room offer";
-    case "OFFERED":
-      return "Response needed";
-    case "ACCEPTED":
-      return formatNights(guest, {
-        wholeWeekend: "Whole weekend (Friday to Monday)",
-        unspecified: "Accepted room offer",
-        night: (day) => `${day} night`,
-      });
-    default:
-      return null;
-  }
-}
+import type { Invitation } from "@/lib/rsvp-types";
 
 function SummarySection({
   title,
@@ -69,46 +50,6 @@ function PersonRow({ name, answer }: { name: string; answer: string }) {
   );
 }
 
-function listFood(guest: Invitation) {
-  const describe = (requirements: DietaryRequirement[], notes: string | null) =>
-    describeDietary(requirements, notes) ??
-    (guest.dietaryAnswered ? "No dietary requirements" : "Not given yet");
-
-  const people: Array<{ key: string; name: string; answer: string }> = [];
-  if (guest.primaryAcceptanceStatus === "ACCEPTED") {
-    people.push({
-      key: "primary",
-      name: guest.primaryGuestName,
-      answer: describe(guest.primaryDietary, guest.primaryDietaryNotes),
-    });
-  }
-  if (guest.secondaryGuestName && guest.secondaryAcceptanceStatus === "ACCEPTED") {
-    people.push({
-      key: "secondary",
-      name: guest.secondaryGuestName,
-      answer: describe(guest.secondaryDietary, guest.secondaryDietaryNotes),
-    });
-  }
-  if (guest.tertiaryGuestName && guest.tertiaryAcceptanceStatus === "ACCEPTED") {
-    people.push({
-      key: "tertiary",
-      name: guest.tertiaryGuestName,
-      answer: describe(guest.tertiaryDietary, guest.tertiaryDietaryNotes),
-    });
-  }
-  for (const child of guest.children) {
-    people.push({
-      key: child.id,
-      name: child.name,
-      answer:
-        child.needsMeal === false
-          ? "No meal needed"
-          : describe(child.dietary, child.dietaryPreferences),
-    });
-  }
-  return people;
-}
-
 type RsvpDetailsProps = {
   guest: Invitation;
   /** Shows a "Change" button on each section. */
@@ -119,38 +60,15 @@ type RsvpDetailsProps = {
 export function RsvpDetails({ guest, onChangeStep }: RsvpDetailsProps) {
   const roomAnswer = describeRoomAnswer(guest);
   const offeredRoom = hasActiveRoomOffer(guest) ? guest.room : null;
-  const isAttending =
-    guest.primaryAcceptanceStatus === "ACCEPTED" ||
-    guest.secondaryAcceptanceStatus === "ACCEPTED" ||
-    guest.tertiaryAcceptanceStatus === "ACCEPTED";
+  const isAttending = isAnyoneAttending(guest);
   const changeStep = (step: FormStep) => onChangeStep && (() => onChangeStep(step));
 
   return (
     <div className="space-y-4 rounded-md border border-white/20 bg-[#0f1724]/50 p-4">
       <SummarySection title="Guests" onChange={changeStep("guests")}>
         <div className="mt-2 space-y-2">
-          <PersonRow
-            name={guest.primaryGuestName}
-            answer={STATUS_LABELS[guest.primaryAcceptanceStatus]}
-          />
-          {guest.secondaryGuestName && guest.secondaryAcceptanceStatus ? (
-            <PersonRow
-              name={guest.secondaryGuestName}
-              answer={
-                guest.userType === "SINGLE_WITH_PLUS_ONE"
-                  ? "Plus one"
-                  : STATUS_LABELS[guest.secondaryAcceptanceStatus]
-              }
-            />
-          ) : null}
-          {guest.tertiaryGuestName && guest.tertiaryAcceptanceStatus ? (
-            <PersonRow
-              name={guest.tertiaryGuestName}
-              answer={STATUS_LABELS[guest.tertiaryAcceptanceStatus]}
-            />
-          ) : null}
-          {guest.children.map((child) => (
-            <PersonRow key={child.id} name={child.name} answer={`Child, age ${child.age}`} />
+          {listAttendance(guest).map(({ key, name, answer }) => (
+            <PersonRow key={key} name={name} answer={answer} />
           ))}
           {isAttending && guest.children.length === 0 ? (
             <p className="text-sm text-white/80">No children attending.</p>

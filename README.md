@@ -20,6 +20,7 @@ Required values:
 - `ADMIN_SESSION_SECRET`: long random secret used to sign admin session cookies
 - `GUEST_SESSION_SECRET`: long random secret used to sign guest RSVP session cookies
 - `RSVP_FLOW_ENABLED`: set to `true` to enable the public RSVP flow at `/rsvp`
+- `RESEND_API_KEY`: optional; sends guests a confirmation email when they RSVP. Leave it unset locally so nobody gets emailed
 
 ## Local Development
 
@@ -125,6 +126,8 @@ docker volume rm wedding_postgres_data
   - `rooms.ts`: the bedrooms at Logie, with their details, photos and assignment limits
   - `room-offer.ts`: offering, accepting and releasing rooms
   - `rsvp-form.ts`: the guest form's steps, state and checks
+  - `rsvp-answers.ts`: how a household's answers are worded, on the site and in emails
+  - `rsvp-email.ts`: the RSVP confirmation email
   - `dietary.ts`: dietary options, and the age up to which we ask if a child needs a meal
   - `catering.ts`: admin meal and dietary totals
   - `rsvp-summary.ts`: admin headcounts
@@ -192,7 +195,10 @@ The bedrooms are fixed, so they live in `lib/rooms.ts` and only assignments are 
    - `ADMIN_SESSION_SECRET`
    - `GUEST_SESSION_SECRET`
    - `RSVP_FLOW_ENABLED`
-3) Deploy. The build command in `vercel.json` generates the Prisma client and applies migrations before building. It overrides the Build Command in the Vercel dashboard.
+3) To send RSVP confirmations, add Resend from the Vercel Marketplace, which sets `RESEND_API_KEY`. Limit it to Production so previews don't email guests. Then:
+   - Verify `romanweir.wedding` in Resend. The DNS records go in Cloudflare.
+   - Forward `hello@romanweir.wedding` to a real inbox with Cloudflare Email Routing, because guests' replies go there.
+4) Deploy. The build command in `vercel.json` generates the Prisma client and applies migrations before building. It overrides the Build Command in the Vercel dashboard.
 
 ## Useful Commands
 
