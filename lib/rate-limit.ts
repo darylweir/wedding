@@ -15,12 +15,17 @@ function getClientIp(request: Request) {
   );
 }
 
+/** Count an attempt from this client, returning a 429 response once it is over the limit. */
+export async function enforceRateLimit(request: Request, action: string, limit: number) {
+  return enforceRateLimitFor(getClientIp(request), action, limit);
+}
+
 /**
- * Count an attempt from this client, returning a 429 response once it is over the limit.
+ * The same, for anything else to count by, such as a guest ID.
  * Counts live in Postgres because serverless instances do not share memory.
  */
-export async function enforceRateLimit(request: Request, action: string, limit: number) {
-  const key = `${action}:${getClientIp(request)}`;
+export async function enforceRateLimitFor(subject: string, action: string, limit: number) {
+  const key = `${action}:${subject}`;
 
   const [attempt] = await db.$queryRaw<Array<{ count: number; retryAfter: number }>>`
     INSERT INTO "RateLimit" AS r ("key", "count", "resetAt")

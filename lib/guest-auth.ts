@@ -6,11 +6,13 @@ const scrypt = promisify(nodeScrypt);
 
 const GUEST_COOKIE_NAME = "guest_rsvp_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
+const RESET_TTL_SECONDS = 60 * 60;
 
-type GuestSessionPayload = {
-  role: "guest";
+type GuestTokenPayload = {
+  /** Keeps a reset link from working as a session, and the other way round. */
+  role: "guest" | "password-reset";
   guestId: string;
-  /** When the password was set (ms), so a reset ends older sessions for good. */
+  /** When the password was set (ms), so a reset ends older sessions and links for good. */
   passwordSetAt: number;
   exp: number;
 };
@@ -31,7 +33,7 @@ function createSignature(payloadBase64: string) {
     .digest("base64url");
 }
 
-function encodeSession(payload: GuestSessionPayload) {
+function encodeToken(payload: GuestTokenPayload) {
   const payloadBase64 = Buffer.from(JSON.stringify(payload), "utf8").toString(
     "base64url",
   );
@@ -40,7 +42,7 @@ function encodeSession(payload: GuestSessionPayload) {
   return `${payloadBase64}.${signature}`;
 }
 
-function decodeSession(token: string): GuestSessionPayload | null {
+function decodeToken(token: string, role: GuestTokenPayload["role"]): GuestTokenPayload | null {
   const [payloadBase64, signature] = token.split(".");
 
   if (!payloadBase64 || !signature) {
@@ -61,10 +63,10 @@ function decodeSession(token: string): GuestSessionPayload | null {
   try {
     const payload = JSON.parse(
       Buffer.from(payloadBase64, "base64url").toString("utf8"),
-    ) as GuestSessionPayload;
+    ) as GuestTokenPayload;
 
     if (
-      payload.role !== "guest" ||
+      payload.role !== role ||
       typeof payload.guestId !== "string" ||
       typeof payload.passwordSetAt !== "number" ||
       typeof payload.exp !== "number"
@@ -80,6 +82,20 @@ function decodeSession(token: string): GuestSessionPayload | null {
   } catch {
     return null;
   }
+}
+
+/** Sign a token for a password reset link. It stops working once the password changes. */
+export function createPasswordResetToken(guestId: string, passwordSetAt: Date | null) {
+  return encodeToken({
+    role: "password-reset",
+    guestId,
+    passwordSetAt: passwordSetAt?.getTime() ?? 0,
+    exp: Math.floor(Date.now() / 1000) + RESET_TTL_SECONDS,
+  });
+}
+
+export function readPasswordResetToken(token: string) {
+  return decodeToken(token, "password-reset");
 }
 
 export async function hashGuestPassword(password: string) {
@@ -109,7 +125,7 @@ export async function verifyGuestPassword(candidatePassword: string, storedHash:
 
 export async function setGuestSession(guestId: string, passwordSetAt: Date | null) {
   const cookieStore = await cookies();
-  const token = encodeSession({
+  const token = encodeToken({
     role: "guest",
     guestId,
     passwordSetAt: passwordSetAt?.getTime() ?? 0,
@@ -138,5 +154,5 @@ export async function getGuestSession() {
     return null;
   }
 
-  return decodeSession(token);
+  return decodeToken(token, "guest");
 }

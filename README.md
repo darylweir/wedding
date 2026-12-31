@@ -20,7 +20,7 @@ Required values:
 - `ADMIN_SESSION_SECRET`: long random secret used to sign admin session cookies
 - `GUEST_SESSION_SECRET`: long random secret used to sign guest RSVP session cookies
 - `RSVP_FLOW_ENABLED`: set to `true` to enable the public RSVP flow at `/rsvp`
-- `RESEND_API_KEY`: optional; sends guests a confirmation email when they RSVP. Leave it unset locally so nobody gets emailed
+- `RESEND_API_KEY`: optional; sends guests RSVP confirmations and password reset links. Leave it unset locally so nobody gets emailed
 
 ## Local Development
 
@@ -127,7 +127,9 @@ docker volume rm wedding_postgres_data
   - `room-offer.ts`: offering, accepting and releasing rooms
   - `rsvp-form.ts`: the guest form's steps, state and checks
   - `rsvp-answers.ts`: how a household's answers are worded, on the site and in emails
+  - `email.ts`: sending email through Resend, and the shared layout
   - `rsvp-email.ts`: the RSVP confirmation email
+  - `password-reset.ts`: the password reset email, and checking its link
   - `dietary.ts`: dietary options, and the age up to which we ask if a child needs a meal
   - `catering.ts`: admin meal and dietary totals
   - `rsvp-summary.ts`: admin headcounts
@@ -162,7 +164,13 @@ docker volume rm wedding_postgres_data
 - `dietary` / `dietaryPreferences` (as for adults, with `dietaryPreferences` holding the notes)
 - `needsMeal` (nullable; guests are asked for ages 0 to 3, and older children always get one)
 
-`RateLimit`: login attempt counters per action and client IP (15 minute window). Client IPs come from `x-real-ip` / `x-forwarded-for`, which Vercel sets; another host's proxy must overwrite them.
+`RateLimit`: login and password reset attempt counters per action and client IP, or per guest for reset emails (15 minute window). Client IPs come from `x-real-ip` / `x-forwarded-for`, which Vercel sets; another host's proxy must overwrite them.
+
+### Password resets
+Guests can ask for a reset link by username from the login form.
+- The link goes to the `email` on their RSVP, lasts an hour and stops working once the password changes.
+- With no email on file, they're asked to email or text us. Reset their password from their admin page, and they can choose a new one the next time they log in.
+- Links are signed with `GUEST_SESSION_SECRET`, so changing it cancels them.
 
 ### Rooms
 The bedrooms are fixed, so they live in `lib/rooms.ts` and only assignments are in the database.
@@ -196,7 +204,7 @@ The bedrooms are fixed, so they live in `lib/rooms.ts` and only assignments are 
    - `ADMIN_SESSION_SECRET`
    - `GUEST_SESSION_SECRET`
    - `RSVP_FLOW_ENABLED`
-3) To send RSVP confirmations, add Resend from the Vercel Marketplace, which sets `RESEND_API_KEY`. Limit it to Production so previews don't email guests. Then:
+3) To send RSVP confirmations and password reset links, add Resend from the Vercel Marketplace, which sets `RESEND_API_KEY`. Limit it to Production so previews don't email guests. Then:
    - Verify `romanweir.wedding` in Resend. The DNS records go in Cloudflare.
    - Forward `hello@romanweir.wedding` to a real inbox with Cloudflare Email Routing, because guests' replies go there.
 4) Deploy. The build command in `vercel.json` generates the Prisma client and applies migrations before building. It overrides the Build Command in the Vercel dashboard.

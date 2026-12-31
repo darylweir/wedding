@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from "react";
 import { Button, Input } from "@/components/ui/form";
 import { type RunSubmit, SubmitError } from "@/components/ui/useSubmit";
+import { CONTACT_EMAIL } from "@/lib/contact";
+import { postJson } from "@/lib/post-json";
 import { readError } from "@/lib/read-error";
 
 type GuestLoginProps = {
@@ -9,14 +11,6 @@ type GuestLoginProps = {
   submit: RunSubmit;
   onLoggedIn: () => Promise<void>;
 };
-
-function postJson(url: string, body: object) {
-  return fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
 
 export default function GuestLogin({
   initialUsername,
@@ -28,6 +22,7 @@ export default function GuestLogin({
   const [password, setPassword] = useState("");
   /** Null until the username has been looked up. */
   const [passwordIsSet, setPasswordIsSet] = useState<boolean | null>(null);
+  const [resetStatus, setResetStatus] = useState<"SENT" | "NO_EMAIL" | null>(null);
 
   function handleLookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,6 +62,23 @@ export default function GuestLogin({
 
       await onLoggedIn();
     }, "Authentication failed. Please try again.");
+  }
+
+  function handleForgotPassword() {
+    setResetStatus(null);
+
+    return submit(async () => {
+      const response = await postJson("/api/rsvp/auth/forgot-password", {
+        username: username.trim(),
+      });
+
+      if (!response.ok) {
+        throw new SubmitError(await readError(response, "Could not send a reset link."));
+      }
+
+      const data = (await response.json()) as { status: "SENT" | "NO_EMAIL" };
+      setResetStatus(data.status);
+    }, "Could not send a reset link. Please try again.");
   }
 
   if (passwordIsSet === null) {
@@ -111,9 +123,38 @@ export default function GuestLogin({
         minLength={passwordIsSet ? 1 : 8}
         required
       />
-      <Button type="submit" variant="primary" disabled={isSubmitting}>
-        {isSubmitting ? labels.busy : labels.action}
-      </Button>
+      <div className="flex flex-wrap items-center gap-4">
+        <Button type="submit" variant="primary" disabled={isSubmitting}>
+          {isSubmitting ? labels.busy : labels.action}
+        </Button>
+        {passwordIsSet ? (
+          <button
+            type="button"
+            className="text-sm text-white/85 underline hover:text-white disabled:opacity-50"
+            onClick={handleForgotPassword}
+            disabled={isSubmitting}
+          >
+            Forgot your password?
+          </button>
+        ) : null}
+      </div>
+      <div role="status" className="text-sm">
+        {resetStatus === "SENT" ? (
+          <p className="text-emerald-300">
+            We&apos;ve sent a reset link to the email address on your RSVP. It works for one hour.
+            If you can&apos;t see it, check your spam folder.
+          </p>
+        ) : null}
+        {resetStatus === "NO_EMAIL" ? (
+          <p className="text-amber-100">
+            We don&apos;t have an email address for you. Please email{" "}
+            <a href={`mailto:${CONTACT_EMAIL}`} className="underline hover:text-white">
+              {CONTACT_EMAIL}
+            </a>{" "}
+            or text us, and we&apos;ll reset your password.
+          </p>
+        ) : null}
+      </div>
     </form>
   );
 }
