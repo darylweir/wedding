@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import AdminCatering from "@/components/admin/AdminCatering";
 import AdminGuestSummary from "@/components/admin/AdminGuestSummary";
 import { Button, Field, Input, Select } from "@/components/ui/form";
 import { guestDisplayName } from "@/lib/guest-name";
 import { readError } from "@/lib/read-error";
 import { formatNights } from "@/lib/room-nights";
+import { listViewQuery, parseListView, type RsvpListView } from "@/lib/rsvp-list-view";
 import {
   ACCEPTANCE_STATUSES,
   type AcceptanceStatus,
@@ -44,12 +45,20 @@ function formatRoomSummary(guest: AdminGuest) {
   return guest.roomName;
 }
 
+const STATUS_LABELS: Record<AcceptanceStatus, string> = {
+  PENDING: "Pending",
+  ACCEPTED: "Accepted",
+  DECLINED: "Declined",
+};
+
 type AdminRsvpManagerProps = {
   initialGuests: AdminGuest[];
 };
 
 export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProps) {
   const router = useRouter();
+  const listView = parseListView(useSearchParams());
+  const { status: statusFilter, sort: sortOrder } = listView;
   const [username, setUsername] = useState("");
   const [userType, setUserType] = useState<RsvpUserType>("SINGLE");
   const [primaryGuestName, setPrimaryGuestName] = useState("");
@@ -67,6 +76,27 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
       ),
     [initialGuests],
   );
+
+  const visibleGuests = useMemo(() => {
+    const matching =
+      statusFilter === "ALL"
+        ? guests
+        : guests.filter((guest) => guest.acceptanceStatus === statusFilter);
+    if (sortOrder === "newest") return matching;
+
+    // Sorting is stable, so each status stays newest first.
+    return [...matching].sort(
+      (a, b) =>
+        ACCEPTANCE_STATUSES.indexOf(a.acceptanceStatus) -
+        ACCEPTANCE_STATUSES.indexOf(b.acceptanceStatus),
+    );
+  }, [guests, statusFilter, sortOrder]);
+
+  function updateListView(change: Partial<RsvpListView>) {
+    // Next.js keeps useSearchParams in step with this, without reloading the guests.
+    const query = listViewQuery({ ...listView, ...change });
+    window.history.replaceState(null, "", `/admin${query}`);
+  }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -208,13 +238,48 @@ export default function AdminRsvpManager({ initialGuests }: AdminRsvpManagerProp
           <p className="text-white/80">No RSVP users yet.</p>
         ) : (
           <div className="space-y-3">
-            {guests.map((guest) => (
+            <div className="grid gap-4 pb-1 sm:grid-cols-2">
+              <Field label="Show">
+                <Select
+                  value={statusFilter}
+                  onChange={(event) =>
+                    updateListView({ status: event.target.value as RsvpListView["status"] })
+                  }
+                >
+                  <option value="ALL">All ({guests.length})</option>
+                  {ACCEPTANCE_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {STATUS_LABELS[status]} (
+                      {guests.filter((guest) => guest.acceptanceStatus === status).length})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Sort by">
+                <Select
+                  value={sortOrder}
+                  onChange={(event) =>
+                    updateListView({ sort: event.target.value as RsvpListView["sort"] })
+                  }
+                >
+                  <option value="newest">Newest first</option>
+                  <option value="status">Status</option>
+                </Select>
+              </Field>
+            </div>
+            {visibleGuests.length === 0 ? (
+              <p className="text-white/80">No RSVP users with this status.</p>
+            ) : null}
+            {visibleGuests.map((guest) => (
               <div
                 key={guest.id}
                 className="flex flex-col gap-3 rounded-md border border-white/10 bg-[#0f1724] p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 flex-1">
-                  <Link href={`/admin/rsvps/${guest.id}`} className="block rounded-sm">
+                  <Link
+                    href={`/admin/rsvps/${guest.id}${listViewQuery(listView)}`}
+                    className="block rounded-sm"
+                  >
                     <p className="font-medium text-white">{guest.username}</p>
                     <p className="text-sm text-white/80">{guestDisplayName(guest)}</p>
                     <p className="text-xs text-white/60">{guest.acceptanceStatus}</p>

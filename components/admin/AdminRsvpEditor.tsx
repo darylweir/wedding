@@ -1,12 +1,13 @@
 "use client";
 
 import { FormEvent, type ReactNode, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import AdminConfirmationEmail from "@/components/admin/AdminConfirmationEmail";
 import { Button, Field, Input, Select } from "@/components/ui/form";
 import { readError } from "@/lib/read-error";
 import { formatNights } from "@/lib/room-nights";
 import { floorLabel, type Room } from "@/lib/rooms";
+import { listViewQuery, parseListView } from "@/lib/rsvp-list-view";
 import {
   ACCEPTANCE_STATUSES,
   type AcceptanceStatus,
@@ -40,6 +41,8 @@ type AdminRsvpEditorProps = {
 
 export default function AdminRsvpEditor({ guest, rooms, children }: AdminRsvpEditorProps) {
   const router = useRouter();
+  // Go back to the list as the admin left it.
+  const listHref = `/admin${listViewQuery(parseListView(useSearchParams()))}`;
   const [username, setUsername] = useState(guest.username);
   const [userType, setUserType] = useState<RsvpUserType>(guest.userType);
   const [primaryGuestName, setPrimaryGuestName] = useState(guest.primaryGuestName);
@@ -90,7 +93,7 @@ export default function AdminRsvpEditor({ guest, rooms, children }: AdminRsvpEdi
         return;
       }
 
-      router.replace("/admin");
+      router.replace(listHref);
       router.refresh();
     } catch {
       setError(fallbackError);
@@ -264,7 +267,7 @@ export default function AdminRsvpEditor({ guest, rooms, children }: AdminRsvpEdi
           {isRejectingRoom ? "Rejecting..." : "Mark room rejected"}
         </Button>
         <Button
-          onClick={() => router.push("/admin")}
+          onClick={() => router.push(listHref)}
           variant="outline"
           className="px-4 py-2 text-white"
         >

@@ -131,6 +131,7 @@ docker volume rm wedding_postgres_data
   - `dietary.ts`: dietary options, and the age up to which we ask if a child needs a meal
   - `catering.ts`: admin meal and dietary totals
   - `rsvp-summary.ts`: admin headcounts
+  - `rsvp-list-view.ts`: the admin RSVP list's filter and sort, as kept in the URL
   - `rsvp-types.ts`: shared types, based on the Prisma schema
 - `app/api/`: routes that check access, call the rules and save the result
 - `components/rsvp/`: guest login, form and summary
@@ -183,7 +184,7 @@ The bedrooms are fixed, so they live in `lib/rooms.ts` and only assignments are 
   - Night preferences are cleared
   - `roomId` is cleared so the room can be reassigned
 - Re-assigning a room from admin resets the offer to `OFFERED` and clears night preferences.
-- RSVP list shows assigned room name (with nights when accepted), or `Own accommodation` when no room is assigned.
+- RSVP list shows assigned room name (with nights when accepted), or `Own accommodation` when no room is assigned. It can be filtered and sorted by household status, and the URL keeps the selection.
 
 ## Deploying to Vercel
 
