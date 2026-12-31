@@ -109,6 +109,7 @@ export default function GuestRsvpFlow() {
           initialUsername={lastUsername}
           isSubmitting={isSubmitting}
           submit={submit}
+          clearMessages={clearMessages}
           onLoggedIn={handleLoggedIn}
         />
       )}

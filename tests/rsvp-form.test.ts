@@ -104,6 +104,7 @@ it("warns that declining releases the room", () => {
 it("reopens the form with the guest's saved answers", () => {
   const saved: Invitation = {
     ...offered,
+    email: "ada@example.com",
     primaryAcceptanceStatus: "ACCEPTED",
     bringingChildren: true,
     children: [{ id: "child-1", name: "Kit", age: 0, dietary: [], dietaryPreferences: null, needsMeal: null }],
@@ -114,6 +115,7 @@ it("reopens the form with the guest's saved answers", () => {
   };
 
   expect(initialFormValues(saved)).toMatchObject({
+    email: "ada@example.com",
     primaryChoice: "ACCEPTED",
     children: [{ name: "Kit", age: "0" }],
     roomDecision: "SELECTED_NIGHTS",

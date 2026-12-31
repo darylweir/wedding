@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { Button, Input } from "@/components/ui/form";
-import { type RunSubmit, SubmitError } from "@/components/ui/useSubmit";
+import { type RunSubmit, SubmitError, useSubmit } from "@/components/ui/useSubmit";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { postJson } from "@/lib/post-json";
 import { readError } from "@/lib/read-error";
@@ -9,6 +9,7 @@ type GuestLoginProps = {
   initialUsername: string;
   isSubmitting: boolean;
   submit: RunSubmit;
+  clearMessages: () => void;
   onLoggedIn: () => Promise<void>;
 };
 
@@ -16,6 +17,7 @@ export default function GuestLogin({
   initialUsername,
   isSubmitting,
   submit,
+  clearMessages,
   onLoggedIn,
 }: GuestLoginProps) {
   const [username, setUsername] = useState(initialUsername);
@@ -23,6 +25,8 @@ export default function GuestLogin({
   /** Null until the username has been looked up. */
   const [passwordIsSet, setPasswordIsSet] = useState<boolean | null>(null);
   const [resetStatus, setResetStatus] = useState<"SENT" | "NO_EMAIL" | null>(null);
+  // Separate from logging in, so sending a link doesn't make the login button look busy.
+  const reset = useSubmit();
 
   function handleLookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,9 +69,10 @@ export default function GuestLogin({
   }
 
   function handleForgotPassword() {
+    clearMessages();
     setResetStatus(null);
 
-    return submit(async () => {
+    return reset.submit(async () => {
       const response = await postJson("/api/rsvp/auth/forgot-password", {
         username: username.trim(),
       });
@@ -132,12 +137,13 @@ export default function GuestLogin({
             type="button"
             className="text-sm text-white/85 underline hover:text-white disabled:opacity-50"
             onClick={handleForgotPassword}
-            disabled={isSubmitting}
+            disabled={isSubmitting || reset.isSubmitting}
           >
-            Forgot your password?
+            {reset.isSubmitting ? "Sending reset link..." : "Forgot your password?"}
           </button>
         ) : null}
       </div>
+      {reset.error ? <p role="alert" className="text-sm text-rose-300">{reset.error}</p> : null}
       <div role="status" className="text-sm">
         {resetStatus === "SENT" ? (
           <p className="text-emerald-300">
