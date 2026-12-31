@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminConfirmationEmail from "@/components/admin/AdminConfirmationEmail";
 import { Button, Field, Input, Select } from "@/components/ui/form";
 import { readError } from "@/lib/read-error";
 import { formatNights } from "@/lib/room-nights";
@@ -30,6 +31,7 @@ type AdminRsvpEditorProps = {
     roomId: string | null;
     lastRejectedRoomName: string | null;
     passwordIsSet: boolean;
+    hasResponded: boolean;
   };
   rooms: Array<Pick<Room, "id" | "name" | "floor" | "assignmentLimit"> & { assignedCount: number }>;
 };
@@ -223,7 +225,11 @@ export default function AdminRsvpEditor({ guest, rooms }: AdminRsvpEditorProps) 
         {acceptedNightsLabel ? ` • Nights: ${acceptedNightsLabel}` : ""}
         {guest.lastRejectedRoomName ? ` • Last rejected: ${guest.lastRejectedRoomName}` : ""}
       </p>
-      <p className="text-xs text-white/70">Contact email: {guest.email ?? "Not given yet"}</p>
+      <AdminConfirmationEmail
+        guestId={guest.id}
+        email={guest.email}
+        hasResponded={guest.hasResponded}
+      />
       <div className="space-y-2 rounded-md border border-white/10 bg-[#0f1724] p-4">
         <p className="text-sm text-white/90">
           Password: {passwordIsSet ? "Set" : "Not set"}

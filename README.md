@@ -3,7 +3,7 @@
 Next.js App Router site with a private admin RSVP MVP:
 - `/admin/login`: password login
 - `/admin`: manage RSVP users and see who has each room
-- `/admin/rsvps/[id]`: edit an individual RSVP user
+- `/admin/rsvps/[id]`: edit an individual RSVP user, reset their password or send their confirmation email again
 - Postgres + Prisma persistence
 
 ## Environment Variables

@@ -108,7 +108,7 @@ describe("sending", () => {
   });
 
   it("sends to the address on the RSVP", async () => {
-    await sendConfirmationEmail(single, { isUpdate: false });
+    expect(await sendConfirmationEmail(single, { isUpdate: false })).toBe("SENT");
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0];
@@ -121,9 +121,10 @@ describe("sending", () => {
   });
 
   it("does nothing without an API key or an address", async () => {
-    await sendConfirmationEmail({ ...declined, email: null }, { isUpdate: false });
+    const noAddress = { ...declined, email: null };
+    expect(await sendConfirmationEmail(noAddress, { isUpdate: false })).toBe("SKIPPED");
     vi.stubEnv("RESEND_API_KEY", "");
-    await sendConfirmationEmail(single, { isUpdate: false });
+    expect(await sendConfirmationEmail(single, { isUpdate: false })).toBe("SKIPPED");
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -131,9 +132,9 @@ describe("sending", () => {
   it("logs failures instead of throwing", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     fetchMock.mockResolvedValueOnce(new Response("bad domain", { status: 403 }));
-    await sendConfirmationEmail(single, { isUpdate: false });
+    expect(await sendConfirmationEmail(single, { isUpdate: false })).toBe("FAILED");
     fetchMock.mockRejectedValueOnce(new Error("offline"));
-    await sendConfirmationEmail(single, { isUpdate: false });
+    expect(await sendConfirmationEmail(single, { isUpdate: false })).toBe("FAILED");
 
     expect(log).toHaveBeenCalledTimes(2);
   });

@@ -111,13 +111,19 @@ export function buildConfirmationEmail(guest: InvitationAnswers, { isUpdate }: E
   return { subject, text, html };
 }
 
+/** Skipped means there was no API key or no address to send to. */
+export type SendResult = "SENT" | "SKIPPED" | "FAILED";
+
 /**
  * Email a household their answers through Resend. Does nothing without an API key or an address.
- * Never throws, because the RSVP is already saved by the time this runs.
+ * Never throws, because the RSVP is already saved by the time this runs. Failures are logged.
  */
-export async function sendConfirmationEmail(guest: InvitationAnswers, options: EmailOptions) {
+export async function sendConfirmationEmail(
+  guest: InvitationAnswers,
+  options: EmailOptions,
+): Promise<SendResult> {
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !guest.email) return;
+  if (!apiKey || !guest.email) return "SKIPPED";
 
   try {
     const response = await fetch("https://api.resend.com/emails", {
@@ -131,7 +137,9 @@ export async function sendConfirmationEmail(guest: InvitationAnswers, options: E
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     if (!response.ok) throw new Error(`Resend replied ${response.status}: ${await response.text()}`);
+    return "SENT";
   } catch (error) {
     console.error(`Could not send the RSVP confirmation for guest ${guest.id}`, error);
+    return "FAILED";
   }
 }
